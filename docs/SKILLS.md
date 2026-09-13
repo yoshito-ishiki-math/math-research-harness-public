@@ -16,6 +16,12 @@ serves every workspace. Do not copy the skill bodies into this repository and
 do not add project-level skill links: a second copy shadows the installed
 package and drifts from it.
 
+For author style, prefer this shared package or an equivalent common skill as
+the entry point for one author-wide profile. Keep only its designation and
+paper-specific overlays in each harness, following [`STYLE.md`](STYLE.md).
+The public package contains a neutral guide; actual personal preferences belong
+in a private shared profile or private skill customization, not this public fork.
+
 A skill supplements the session contract in `AGENTS.md`. It never creates edit
 authority, and it does not replace this repository's own policies. What stays
 here is the local overlay: authorship rules, manuscript state, the vocabulary

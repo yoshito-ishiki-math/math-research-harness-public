@@ -17,7 +17,7 @@ Math Research Harness は、所有者の指示に基づいて AI エージェン
 - Leanによる証明作成と形式的証拠の判定は [`docs/FORMALIZATION.md`](docs/FORMALIZATION.md) にあります。
 - 証明の完成判定は [`docs/PROOF-AUDIT.md`](docs/PROOF-AUDIT.md) に従います。
 - 論文の文章は [`docs/WRITING-PHILOSOPHY.md`](docs/WRITING-PHILOSOPHY.md) と [`docs/STYLE.md`](docs/STYLE.md) に従って確認します。
-- 共通の著者スタイルは `docs/STYLE.md` を通じて読み込みます。確認した版に結び付ける証明・執筆・著者確認の記録は [`docs/REVIEW-RECORDS.md`](docs/REVIEW-RECORDS.md) に従います。
+- 著者共通のスタイルは、同時公開の [math-paper-skills](https://github.com/yoshito-ishiki-math/math-paper-skills) などの共通skillを入口として、一つのプロファイルに集約することを推奨します。各ハーネスには参照先を、各原稿には原稿固有の指定だけを置きます。公開skillは個人設定を含まないため、実際のプロファイルは私有のskill拡張または共通ファイルで管理し、公開リポジトリへコミットしません。読み込み方法は [`docs/STYLE.md`](docs/STYLE.md) を参照してください。確認した版に結び付ける証明・執筆・著者確認の記録は [`docs/REVIEW-RECORDS.md`](docs/REVIEW-RECORDS.md) に従います。
 - LaTeX 論文の操作には [`docs/PAPER-WORKFLOW.md`](docs/PAPER-WORKFLOW.md) の Kicho ワークフローを使います。
 - [`PAPERS.md`](PAPERS.md) は、`paper1/`、`paper2/`、…という独立した論文ディレクトリの一覧です。
 - 架空サンプルの正準状態は [`threads/INDEX.md`](threads/INDEX.md) から確認できます。

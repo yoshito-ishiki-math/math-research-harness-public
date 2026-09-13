@@ -46,7 +46,11 @@ and `setting S`.
   [`docs/STYLE.md`](docs/STYLE.md).
 - LaTeX work uses the Kicho workflow in
   [`docs/PAPER-WORKFLOW.md`](docs/PAPER-WORKFLOW.md).
-- Author-style loading is routed through [`docs/STYLE.md`](docs/STYLE.md).
+- Prefer one shared author-style profile reached through the published
+  [math-paper-skills](https://github.com/yoshito-ishiki-math/math-paper-skills)
+  package or an equivalent skill. Keep personal settings private and only
+  profile pointers and paper-specific overlays in each harness. See
+  [`docs/STYLE.md`](docs/STYLE.md).
   Input-bound proof, writing, and owner-check records are described in
   [`docs/REVIEW-RECORDS.md`](docs/REVIEW-RECORDS.md).
 - [`PAPERS.md`](PAPERS.md) indexes the independently numbered manuscript

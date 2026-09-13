@@ -1,8 +1,30 @@
 # Author style
 
-This file records durable author-specific writing choices once they are learned
-from explicit owner guidance or representative source material. It is not a
-generic style guide and must not invent preferences.
+This file routes author-style loading. Keep durable author-wide choices in one
+shared profile rather than copying them into each research harness. Do not
+invent preferences.
+
+## Recommended organization
+
+Use the separately published
+[`math-paper-skills`](https://github.com/yoshito-ishiki-math/math-paper-skills)
+package, or an equivalent shared author-style skill, as the common entry point
+for writing and review across projects. Centralize author-wide prose,
+notation-introduction, citation, and source-layout preferences there. The
+harness should designate that profile; a manuscript's `STYLE.md` should contain
+only paper-specific additions and explicitly scoped overrides.
+
+The public skill's `references/author-style.md` is a neutral configuration guide,
+not a personal profile. Maintain the actual profile in a private customization
+of the shared skill or in one private external file designated through ignored
+`docs/STYLE.local.md` files. Each project should point to the same file, not keep
+another copy of its rules. Do not commit personal preferences, corpus excerpts,
+or machine-specific paths to the public harness or skills repository.
+
+When an author-wide preference changes, update the shared profile within the
+owner-authorized scope. Keep paper-specific decisions with that paper. For an
+independent review, issue only the allowed frozen style contract; centralization
+does not authorize readers to open private writer records.
 
 ## Current profile
 
