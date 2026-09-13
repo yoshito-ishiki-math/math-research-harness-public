@@ -1,0 +1,51 @@
+# Adapt this into formalizations/<thread>/<project>/formalization.yaml.
+# The fields below follow the portable formalization.yaml shape used by public
+# Lean projects. External registries may impose a newer schema or more fields.
+version: "v0.4"
+
+project:
+  name: "<formalization title>"
+  description: >-
+    <one precise sentence describing the formalized scope>
+  authors:
+    - "<author>"
+  license: "<license identifier>"
+
+sources:
+  - title: "<informal source or canonical research record>"
+    authors:
+      - "<author>"
+    id: "<DOI, arXiv ID, report ID, or repository claim locator>"
+    type: "<paper, report, or research record>"
+    location: "<public URL or repository-relative locator>"
+    relationship: "formalizes"
+
+status:
+  scope: >-
+    <exact formalized scope and explicit exclusions>
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+  main_results:
+    - declaration: "<Fully.Qualified.theorem>"
+      file: "<path/to/Solution.lean>"
+      sorry_count: 0
+      axioms: []
+      literature_dependencies: []
+      # Add comparator_config only when an actual checked configuration exists.
+      # comparator_config: "comparator.json"
+
+review:
+  status: "<self-assessed, independently reviewed, or owner checked>"
+  reviewers: []
+  notes: >-
+    <who compared the formal statement with the informal claim and what remains>
+
+alignment:
+  statements:
+    - source: "<thread>:<claim-id>"
+      lean: "<Fully.Qualified.theorem>"
+      module: "<Lean module>"
+      status: "proved"
+      note: >-
+        <exact hypothesis, convention, scope, and conclusion correspondence>

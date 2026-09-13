@@ -20,6 +20,14 @@ Read this file first and classify the task.
   claim by default.
 - For literature work, also read `docs/LITERATURE.md`.
 - For a durable computation or counterexample, read `docs/COMPUTATIONS.md`.
+- For Lean formalization or formal verification, read
+  `docs/FORMALIZATION.md`.
+- Before certifying a proof or using an open claim as a dependency, read
+  `docs/PROOF-AUDIT.md`.
+- For substantial paper drafting or revision, read
+  `docs/WRITING-PHILOSOPHY.md`, `docs/STYLE.md`, and
+  `docs/PAPER-WORKFLOW.md`. Resolve and read the common author profile through
+  `docs/STYLE.md`, then the selected paper's local `STYLE.md` if present.
 - For collaboration with agents lacking repository access, read
   `docs/COLLABORATION.md`.
 - Read `docs/CAMPAIGN-CONTRACT.md` before an exact full-resolution campaign.
@@ -85,14 +93,28 @@ Use evidence statuses literally:
 - `proved/literature`: the exact claim, hypotheses, scope, and conventions match
   an identified source;
 - `proved/agent`: an agent proof not yet owner-checked;
+- `verified-formally`: a fixed formal statement passed the recorded kernel and
+  trust checks, and a documented mathematical alignment audit matched it to the
+  exact informal claim;
 - `verified-computationally`: state the exact finite scope;
 - `unverified`: an inherited or reported claim without certified support, not a
   newly proposed conjecture;
 - `open`, `refuted`, `disputed`, and `parked`: use literally.
 
+When useful, record a separate work state such as `draft-proof`,
+`gap-identified`, `proof-repair-in-progress`, `verified-small-cases`,
+`statement-needs-revision`, `formalization-in-progress`,
+`formal-statement-needs-review`, `counterexample-candidate`, or `likely-false`.
+Work state describes current activity or diagnosis; it never upgrades evidence.
+
 An equivalent-strength reformulation is not a resolution. A bounded
 calculation has only its recorded scope. Preserve another agent’s provenance
 and audit load-bearing claims in proportion to their role.
+
+Proof correctness and expository quality are separate gates. Passing a writing
+review never upgrades a claim's evidence status, and a correct proof may still
+require revision before it is suitable for a paper. Follow
+`docs/PROOF-AUDIT.md` for completion claims.
 
 ## Literature
 
@@ -183,6 +205,48 @@ directories. A canonical computational counterexample requires a concise note,
 a machine-checkable certificate, and a verification program. Follow
 `docs/COMPUTATIONS.md`.
 
+## Formal verification
+
+An ordinary owner request such as “prove this in Lean” or “Leanで証明して”
+authorizes the agent to create the Lean and Lake files needed for that exact
+statement and to run the corresponding checks. It does not authorize a broader
+formalization program, paper editing, publication, or external submission.
+
+Do not answer such a request with an untested code snippet when repository work
+is possible. Write the files, pin the Lean toolchain and dependencies, run the
+project checks, and report what was actually verified.
+
+Before running `lake update` directly, prepare the pinned dependency tree with
+`uv run python tools/lean_bootstrap.py --project <project>`. Use `--fetch` only
+when no matching shared snapshot exists. If an interrupted checkout is present,
+inspect it before authorizing `--replace-incomplete`, which preserves the old
+directory as a local backup. The shared snapshot is an acceleration layer only:
+never change a project's pinned toolchain or manifest to fit the cache, and
+never commit `.lake/` state.
+
+While a durable Lean project is active, keep its present operational state in
+`PROGRESS.md`. Create or refresh it with
+`uv run python tools/lean_progress.py --project <project> --write --target
+<thread>:<claim-id>`. Edit the human sections after each coherent lemma-sized
+step, then refresh the automated snapshot. Add `--build` when recording an
+actual project build. This progress record is not proof evidence. At a verified
+checkpoint, absorb durable facts into the formal verification record and remove
+or retire `PROGRESS.md` when the project is no longer active.
+
+Lean compilation, kernel-checked formal proof, and correspondence with the
+intended informal theorem are separate gates. A successful build alone does
+not establish the informal claim. Durable Lean projects belong under
+`formalizations/<thread>/<project>/`; disposable probes belong under
+`.research-scratch/<thread>/<session>/`.
+
+Use `verified-formally` only after the production theorem is placeholder-free,
+the recorded trust checks pass, and a documented alignment audit concludes
+with `Verdict: pass`. The verification note's project and theorem must match a
+checked `formalization.yaml` entry for the actual source declaration. Otherwise
+keep the actual evidence status and use
+`formalization-in-progress` or `formal-statement-needs-review` as appropriate.
+Follow `docs/FORMALIZATION.md`.
+
 ## Working records
 
 Use `.research-scratch/<thread>/<session>/` for disposable reasoning. Scratch is
@@ -221,6 +285,39 @@ At a durable checkpoint, update the note and affected canonical state together.
 Correct false canonical state promptly. Preserve detailed history in notes and
 Git rather than turning the ledger into a diary.
 
+Run `uv run python tools/research_lint.py` before committing a canonical
+checkpoint. Missing or stale review records are migration warnings in this
+ordinary check; report them without changing evidence status. Use `--strict`
+before calling a manuscript ready. See `docs/REVIEW-RECORDS.md` for review
+snapshots and explicit owner-check provenance. Use `tools/new_thread.py` only
+after the owner has authorized a new durable thread. `tools/status.py`
+summarizes present thread and claim state, and
+`tools/create_briefing.py` assembles an outbound briefing from canonical files.
+
+## Paper workflow
+
+Paper editing still requires explicit owner authorization. Once authorized,
+Kicho is the authoritative workflow manager for each LaTeX project in
+`paperN/`. Paper numbers are permanent creation-order identifiers recorded in
+`PAPERS.md`; use positive integers without leading zeroes, and never renumber or
+reuse an assigned number.
+
+- Start a new paper structure with `kicho init`; do not hand-copy a substitute
+  layout.
+- Run `kicho doctor` before substantial work on an unfamiliar machine.
+- Run `kicho check` before calling a draft ready and `kicho build` after each
+  coherent editing pass.
+- Before submission-specific or destructive changes, run `kicho archive`.
+- Use `kicho flatten` and `kicho submit` for the corresponding submission
+  operations, inspecting their outputs before delivery.
+- Do not replace Kicho with ad hoc shell operations unless it lacks the needed
+  operation.
+
+Kicho manages project operations, not mathematical correctness or prose
+quality. A paper is ready only when its included claims have adequate evidence,
+its proofs pass the proof audit, its exposition passes the relevant writing
+reviews, and the Kicho checks succeed. See `docs/PAPER-WORKFLOW.md`.
+
 ## Adapting the repository
 
 This contract, directory layout, and sample records are starting points. For a
@@ -236,7 +333,10 @@ into configuration edits.
 
 ## Collaboration and Git
 
-Internal subagents are optional. The lead assigns bounded, nonconflicting work,
+Internal subagents are optional. For manuscript work, drafting, review, and
+repair remain in one agent unless the owner explicitly requests delegation;
+difficulty or a request to review does not itself authorize another reviewer.
+The lead assigns bounded, nonconflicting work,
 checks important returns, synthesizes the result, and alone edits canonical
 state and commits. Parallelism does not enlarge owner-authorized scope.
 

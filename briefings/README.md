@@ -12,3 +12,12 @@ who do not have repository access.
 An inbound response is not automatically evidence. Audit it and absorb any
 durable contribution through the relevant thread’s note and canonical state.
 See [`docs/COLLABORATION.md`](../docs/COLLABORATION.md).
+
+Create an outbound briefing from canonical state with:
+
+```bash
+uv run python tools/create_briefing.py THREAD \
+  --question "State the exact delegated question"
+```
+
+Use `--stdout` to preview without writing a file.

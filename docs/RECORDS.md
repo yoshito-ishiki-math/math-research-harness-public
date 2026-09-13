@@ -74,7 +74,8 @@ route history in the linked note or result. A reader should follow the evidence
 links for the argument.
 
 The normal entry consists only of its identifier and short title, evidence
-status, exact statement, evidence links, and dependencies. Do not copy the
+status, exact statement, evidence links, and dependencies, plus optional
+work-state and owner-check metadata described below. Do not copy the
 style of an older oversized entry merely because it is nearby. Existing large
 entries need not be rewritten just for uniformity, but compact one when a
 substantive edit already requires touching it and the exact meaning can be
@@ -122,6 +123,38 @@ not full proofs. If proof or computational explanation has entered a claim,
 move it to a note or result and retain only the exact claim plus its evidence
 links; do not wait until the entry has become an essay.
 
+Evidence status and work state answer different questions. Evidence status says
+what is established; an optional work state says what is happening now. For
+example, an `open` claim may have work state `gap-identified`, while a claim
+that is `verified-computationally` may have work state
+`statement-needs-revision`. Never encode proof strength only in work-state
+language.
+
+For `proved/owner-checked`, link an accurately dated owner confirmation record
+using the `Owner check` field. This is separate
+from the mathematical evidence links. Record what the owner actually checked
+and its source; never infer confirmation from an editing instruction. Missing
+legacy records produce migration warnings, not automatic status changes.
+Follow [`REVIEW-RECORDS.md`](REVIEW-RECORDS.md) for the schema, fingerprints, and
+strict readiness checks.
+
+A `verified-formally` claim must link to a durable formal verification record
+with the required headings and an exact `Verdict: pass` alignment result. The
+record identifies the pinned project, named theorem, build and direct replay,
+placeholder and axiom audits, trust boundary, and comparison with the exact
+informal claim. The named theorem must also match a `status.main_results` entry
+in the project's `formalization.yaml`. Follow
+[`FORMALIZATION.md`](FORMALIZATION.md); a successful Lean build alone does not
+justify this status.
+
+A project-local `formalizations/<thread>/<project>/PROGRESS.md` records the
+present operational state of active Lean work. It is distinct from a thread's
+`ACTIVE.md`: the former follows one formalization project and is maintained by
+`tools/lean_progress.py`, while the latter coordinates genuinely interacting
+research routes. Neither is proof evidence. Rewrite the Lean progress record
+instead of appending chronology, and absorb verified durable results into the
+formal verification record before removing it through ordinary Git history.
+
 ## Active state
 
 Use `ACTIVE.md` only when interacting live routes genuinely need a shared map.
@@ -167,3 +200,25 @@ Git.
 Update `threads/INDEX.md` only when thread status, scope, or central focus
 materially changes. Only the owner creates, parks, resumes, or closes a durable
 research thread.
+
+## Record tooling
+
+Run the tools from repository root through `uv`:
+
+```bash
+uv run python tools/research_lint.py
+uv run python tools/status.py
+```
+
+The lint checks thread metadata, index agreement, claim identifiers, evidence
+links, dependencies including cycles, literature locators, formal verification
+record shape, paper claim mappings, review snapshots, owner-check provenance,
+and local Markdown links. It reports inconsistencies but never rewrites
+canonical state. Missing or stale review records are warnings by default;
+`--strict` makes them errors and is required for paper readiness. JSON consumers
+must inspect `severity`; warnings alone exit with code 0.
+
+After owner authorization, create a durable thread with
+`tools/new_thread.py`; use `--dry-run` to inspect its target paths first. Create
+a repository-independent handoff with `tools/create_briefing.py`. These tools
+reduce mechanical work but do not grant research or publication authority.

@@ -1,12 +1,12 @@
 # Manuscript vocabulary check
 
-A mechanical wording check for manuscripts in `paper/`. It builds a comparison
+A mechanical wording check for manuscripts in `paperN/`. It builds a comparison
 lexicon from the TeX sources filed under `references/items/`, reports
 manuscript word forms the corpus never attests or attests narrowly, and
 compares every hyphenated manuscript form with its exact open and solid
 spellings. A flag is a prompt for inspection, not an error.
 
-Tool: [`../../tools/lexicon.py`](../../tools/lexicon.py).
+Tool: [`../lexicon.py`](../lexicon.py).
 
 ## Corpus
 

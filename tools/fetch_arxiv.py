@@ -261,7 +261,7 @@ def fetch(
     item = root / "items" / "arxiv" / key
     metadata_path = item / "item.json"
     previous: dict[str, object] = {}
-    if metadata_path.is_file() and not force:
+    if metadata_path.is_file():
         previous = json.loads(metadata_path.read_text(encoding="utf-8"))
 
     previous_resources = previous.get("resources", {})
@@ -369,6 +369,9 @@ def fetch(
             for name in (
                 "bibliographic_identity",
                 "metadata_provenance",
+                "metadata_sources",
+                "field_provenance",
+                "bibliographic_conflicts",
                 "aliases",
                 "derivatives",
                 "citations",
@@ -410,7 +413,9 @@ def fetch(
 
     # Describe the committed item even inside a batch, so a fetched source is
     # searchable by author and title without a separate full metadata run.
-    if downloaded_this_run or not isinstance(previous.get("bibliographic_identity"), dict):
+    if not previous.get("bibliographic_identity"):
+        # Existing enriched fields are preserved; use reference_metadata.py for
+        # an explicit metadata refresh after changing the downloaded source.
         describe_item(root, f"arxiv:{key}")
 
     catalog_result: dict[str, object] | None = None

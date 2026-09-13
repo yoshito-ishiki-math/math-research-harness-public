@@ -22,6 +22,20 @@ Known arXiv items are filed automatically:
 uv run python tools/fetch_arxiv.py VERSIONED_ARXIV_ID
 ```
 
+Fetch exact bibliographic metadata from zbMATH after accepting its API terms:
+
+```bash
+uv run python tools/fetch_bibliography.py \
+  --doi DOI \
+  --accept-zbmath-terms
+```
+
+Use `--item items/...` to enrich an existing item. Free-form `--citation`
+queries return candidates only. A known MR number can be fetched with `--mr`
+when this machine has MathSciNet subscriber access. Raw provider responses and
+generated per-item BibTeX remain in this ignored workspace; their hashes and
+provenance are recorded in `item.json`.
+
 For manually filed sources, start from
 [`templates/REFERENCE-ITEM.json`](../templates/REFERENCE-ITEM.json), then refresh
 and audit the ignored local catalog:

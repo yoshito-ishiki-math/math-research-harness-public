@@ -1,7 +1,7 @@
 # Paper-writing skills
 
 The portable paper-writing package is maintained separately, in
-[`haruhisa-enomoto/math-paper-skills`](https://github.com/haruhisa-enomoto/math-paper-skills).
+[`yoshito-ishiki-math/math-paper-skills`](https://github.com/yoshito-ishiki-math/math-paper-skills).
 It contains the paired `write-research-paper` and `read-research-paper` skills:
 the writer owns the portable exposition standard and the writer/supervisor
 workflow, and the reader owns the continuous first-reader, skeptical-editor,
@@ -19,7 +19,7 @@ package and drifts from it.
 A skill supplements the session contract in `AGENTS.md`. It never creates edit
 authority, and it does not replace this repository's own policies. What stays
 here is the local overlay: authorship rules, manuscript state, the vocabulary
-checker and its corpus under `tools/` and `paper/vocab/`, compilation gates,
+checker and its corpus under `tools/` and `tools/vocab/`, compilation gates,
 and publication conventions. Those are host-specific and are not part of the
 portable package.
 

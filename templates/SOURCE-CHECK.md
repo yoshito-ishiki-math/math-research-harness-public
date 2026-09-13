@@ -17,6 +17,11 @@ summarizing the source.
 - Year:
 - Exact version:
 - Persistent identifier:
+- DOI:
+- arXiv ID:
+- zbMATH/Zbl ID:
+- MR number:
+- Metadata source and retrieval date:
 
 ## Checkable locator
 

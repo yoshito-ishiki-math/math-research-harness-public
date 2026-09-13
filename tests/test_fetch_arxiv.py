@@ -328,6 +328,32 @@ class FetchArxivTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     safe_extract(archive, temporary / "link-source")
 
+    def test_force_refresh_preserves_bibliographic_enrichment(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_raw:
+            root = Path(temporary_raw) / "references"
+
+            def downloader(_url: str, destination: Path, headers: Path) -> dict[str, object]:
+                headers.write_text("HTTP/2 200\n")
+                destination.write_bytes(b"\\documentclass{article}\n")
+                return {}
+
+            fetch("2099.00001v1", root=root, want_pdf=False, downloader=downloader)
+            metadata_path = root / "items/arxiv/2099.00001v1/item.json"
+            payload = json.loads(metadata_path.read_text(encoding="utf-8"))
+            payload["schema_version"] = 2
+            payload["bibliographic_identity"] = {"title": "Preserved title"}
+            metadata_path.write_text(json.dumps(payload), encoding="utf-8")
+
+            fetch(
+                "2099.00001v1",
+                root=root,
+                want_pdf=False,
+                force=True,
+                downloader=downloader,
+            )
+            refreshed = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(refreshed["bibliographic_identity"]["title"], "Preserved title")
+
 
 if __name__ == "__main__":
     unittest.main()

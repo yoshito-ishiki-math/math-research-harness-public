@@ -14,7 +14,16 @@
     "msc": [],
     "abstract": null,
     "persistent_identifier": "",
-    "exact_version": ""
+    "exact_version": "",
+    "publication": "",
+    "container_title": "",
+    "volume": "",
+    "issue": "",
+    "pages": "",
+    "publisher": "",
+    "mr_number": "",
+    "zbmath_id": "",
+    "zbl_number": ""
   },
   "metadata_provenance": {
     "title": "manual: <what was checked, if this field must not be re-extracted>"
@@ -26,5 +35,8 @@
       "path": "items/papers/<stable-slug>/original/paper.pdf",
       "sha256": "<sha256>"
     }
-  }
+  },
+  "metadata_sources": [],
+  "field_provenance": {},
+  "bibliographic_conflicts": []
 }

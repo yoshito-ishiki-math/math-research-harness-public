@@ -21,6 +21,13 @@ The lead:
 Parallelism is optional. A task with one compelling route may be better handled
 by one agent.
 
+Ordinary manuscript review remains with the lead. Proof, writing, style, field,
+and referee roles are separate checks, not separate agents by default. When
+independent review is explicitly requested, identify the exact frozen inputs,
+reviewer's provenance, and authorized run. A changed manuscript or a failed
+review does not automatically authorize another independent run. Follow the
+installed writing skill's protocol and `PAPER-WORKFLOW.md`.
+
 ## Collaborators without repository access
 
 An outbound briefing is a self-contained research handoff assembled from the

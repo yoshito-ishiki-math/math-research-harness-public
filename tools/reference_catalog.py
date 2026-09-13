@@ -301,6 +301,22 @@ def audit(root: Path) -> dict[str, object]:
 
         problems.extend(_audit_item(root, metadata_path, payload, verify_hashes=True))
 
+        metadata_sources = payload.get("metadata_sources", [])
+        if not isinstance(metadata_sources, list):
+            problems.append(f"metadata_sources is not a list: {metadata_path}")
+        else:
+            for source in metadata_sources:
+                if not isinstance(source, dict):
+                    problems.append(f"metadata source is not an object: {metadata_path}")
+                    continue
+                path = _safe_workspace_path(root, source.get("path"))
+                if path is None or not path.is_file():
+                    problems.append(f"missing or unsafe metadata source: {metadata_path}")
+                    continue
+                expected_hash = source.get("sha256")
+                if not isinstance(expected_hash, str) or sha256(path) != expected_hash:
+                    problems.append(f"hash mismatch for metadata source: {metadata_path}")
+
     catalog_path = root / "CATALOG.json"
     if catalog_path.is_file():
         catalog = json.loads(catalog_path.read_text(encoding="utf-8"))

@@ -29,7 +29,7 @@ authorized.
 
 Before freezing a prose revision for independent regression, run the repository
 vocabulary checker on every active manuscript TeX source as specified in
-[`../paper/vocab/README.md`](../paper/vocab/README.md). Rebuild the lexicon
+[`../tools/vocab/README.md`](../tools/vocab/README.md). Rebuild the lexicon
 first when eligible source TeX under `references/` has been added or changed.
 The normal check writes `vocabulary-report.json` and `vocabulary-report.md`
 beside manuscript TeX files that share a directory; choose the manuscript root

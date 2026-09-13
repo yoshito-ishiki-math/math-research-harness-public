@@ -11,7 +11,7 @@ token.  Mathematics is never inspected; only prose outside math mode is read.
     uv run python tools/lexicon.py build
     uv run python tools/lexicon.py check <manuscript>/*.tex --markdown <report>.md
 
-See `paper/vocab/README.md` for the corpus definition and output formats.
+See `tools/vocab/README.md` for the corpus definition and output formats.
 """
 
 from __future__ import annotations
@@ -972,12 +972,12 @@ def main() -> int:
 
     b = sub.add_parser("build", help="build the lexicon from the reference corpus")
     b.add_argument("--root", type=Path, default=REPO)
-    b.add_argument("--out", type=Path, default=REPO / "paper" / "vocab")
+    b.add_argument("--out", type=Path, default=REPO / "tools" / "vocab")
 
     c = sub.add_parser("check", help="flag manuscript wording against the lexicon")
     c.add_argument("targets", type=Path, nargs="+")
     c.add_argument("--root", type=Path, default=REPO)
-    c.add_argument("--out", type=Path, default=REPO / "paper" / "vocab")
+    c.add_argument("--out", type=Path, default=REPO / "tools" / "vocab")
     c.add_argument(
         "--rare-max-papers", "--rare-max", dest="rare_max_papers", type=int,
         default=DEFAULT_RARE_MAX_PAPERS,

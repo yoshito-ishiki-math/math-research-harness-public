@@ -1,0 +1,6 @@
+build/*
+!build/.gitkeep
+archives/
+submission/
+dist/
+.DS_Store

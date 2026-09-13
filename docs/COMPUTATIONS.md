@@ -43,6 +43,12 @@ coefficient domain or arithmetic used, and the conventions the result depends
 on. A computation over a particular field, characteristic, or precision has
 only that scope unless a separate argument extends it.
 
+Lean evaluation, finite search, and test output follow this document when they
+support a bounded computational conclusion. A kernel-checked theorem intended
+as formal proof evidence instead follows
+[`FORMALIZATION.md`](FORMALIZATION.md). A Lean file compiling does not by itself
+decide which evidence category applies.
+
 ## Working layers
 
 - `.research-scratch/<thread>/<session>/` contains disposable probes.

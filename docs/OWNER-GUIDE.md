@@ -1,5 +1,7 @@
 # Working with the research harness
 
+[日本語版](OWNER-GUIDE.ja.md)
+
 Talk to the agent as you would to a research collaborator. You do not need to
 name a mode, fill in a template, manage notes, edit ledgers, or make commits.
 The agent infers scope from ordinary language and handles repository mechanics.
@@ -40,6 +42,15 @@ when appropriate. This does not mean the owner checked its correctness.
 The exact checked claim may become `proved/owner-checked`. General praise does
 not carry that meaning.
 
+> Prove this in Lean.
+
+For the exact theorem in context, the agent writes the Lean and Lake files in
+the repository, pins the toolchain and dependencies, runs the build and replay,
+maps the named theorem and source in `formalization.yaml`, and records what
+passed. It does not merely paste an untested snippet. This
+request does not silently authorize a broader formalization project or paper
+editing.
+
 > Put this in the paper.
 
 The agent may edit and compile the live paper. Recording progress, preparing a
@@ -48,6 +59,11 @@ paper editing. Once authorized, the agent works to the portable exposition stand
 by the paper-writing skill (see [`SKILLS.md`](SKILLS.md)), together with this
 repository's conventions in [`PAPER-WRITING.md`](PAPER-WRITING.md) and any
 style memo in the paper's thread.
+
+Once paper work is authorized, the agent checks mathematical evidence, proof
+completeness, exposition, and LaTeX operations as separate gates. Kicho manages
+the project build and submission workflow; a successful build does not certify
+the mathematics. See [`PAPER-WORKFLOW.md`](PAPER-WORKFLOW.md).
 
 ## What the records mean
 
@@ -95,6 +111,13 @@ scope, and conventions match an identified source. Local possession of a source
 does not imply that you knew or endorsed it. See
 [`LITERATURE.md`](LITERATURE.md) for the complete workflow.
 
+The harness can obtain bibliographic metadata from zbMATH Open by DOI, arXiv
+ID, or zbMATH ID. It can also retrieve BibTeX for a known MR number when the
+machine has MathSciNet subscriber access. Provider responses, hashes, licenses,
+field provenance, and conflicts with existing values are recorded locally.
+Free-form citation matching only proposes candidates; it never silently chooses
+a source or upgrades mathematical evidence.
+
 ## Computation and collaboration
 
 When computation becomes durable, the agent records its exact scope, command,
@@ -104,8 +127,41 @@ is never committed, so the tracked summary in `results/` carries the manifest
 needed to regenerate and interpret it. See
 [`COMPUTATIONS.md`](COMPUTATIONS.md).
 
+Lean formal proof has an additional evidence gate. `verified-formally` means a
+named, placeholder-free production theorem passed recorded kernel and trust
+checks and a written audit matched the formal statement to the exact informal
+claim. The claim, verification note, manifest declaration, and Lean source must
+agree. A successful build alone is not enough, and this status is distinct from
+the owner's `proved/owner-checked`. See
+[`FORMALIZATION.md`](FORMALIZATION.md).
+
 A lead agent may optionally delegate independent tasks to internal subagents and
 remains responsible for auditing and synthesis. The `briefings/` interface
 supports collaborators without repository access. Neither mechanism enlarges
 the research scope you authorized. See
 [`COLLABORATION.md`](COLLABORATION.md).
+
+Ordinary manuscript reviews remain with the lead unless you request an
+independent reviewer. The active author profile is loaded through `STYLE.md`.
+Missing or stale review records are warnings during migration; paper readiness
+requires strict checks and current proof/writing records. Owner-checking also
+needs a source for your actual confirmation, never an inferred approval. See
+[`REVIEW-RECORDS.md`](REVIEW-RECORDS.md).
+
+## Routine checks
+
+Summarize current thread and claim state:
+
+```bash
+uv run python tools/status.py
+```
+
+Check canonical records, evidence links, claim dependencies, and paper mappings:
+
+```bash
+uv run python tools/research_lint.py
+```
+
+After owner authorization, `tools/new_thread.py` creates a durable thread;
+preview its targets with `--dry-run`. `tools/create_briefing.py` assembles a
+self-contained outbound briefing from canonical state.

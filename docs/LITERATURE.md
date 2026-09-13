@@ -110,7 +110,75 @@ service’s official
 [bulk-data guidance](https://info.arxiv.org/help/bulk_data/index.html) and
 [API terms](https://info.arxiv.org/help/api/index.html).
 
-## 4. Prepare PDF or DjVu sources
+## 4. Fetch bibliographic metadata
+
+The bibliography helper can query zbMATH Open by an exact DOI, arXiv ID, or
+zbMATH document ID. Before using the zbMATH API, read and accept its
+[terms](https://api.zbmath.org/v1/static/terms-and-conditions.html). State that
+acceptance explicitly for a run:
+
+```bash
+uv run python tools/fetch_bibliography.py \
+  --doi 10.4007/annals.2015.181.1.7 \
+  --accept-zbmath-terms
+
+uv run python tools/fetch_bibliography.py \
+  --arxiv 1311.4600 \
+  --item items/arxiv/1311.4600v1 \
+  --accept-zbmath-terms
+
+uv run python tools/fetch_bibliography.py \
+  --zbmath-id 6383667 \
+  --accept-zbmath-terms
+```
+
+Set `ZBMATH_API_TERMS_ACCEPTED=1` instead when the same user has accepted the
+terms and wants to avoid repeating the flag. The helper makes restrained
+single-record requests. It saves the unmodified response under the ignored
+item `metadata/` directory, records its hash, retrieval time, request URL,
+provider, license, and attribution, and generates a per-item `citation.bib`.
+An unchanged saved provider response is reused; pass `--force` only to refresh
+it deliberately.
+
+Identifier searches are accepted only when the returned DOI or arXiv ID
+matches exactly. Free-form citations use the official zbMATH Citation Matcher
+and return candidates without changing the catalog:
+
+```bash
+uv run python tools/fetch_bibliography.py \
+  --citation "Author, Title, Journal, Year" \
+  --accept-zbmath-terms
+```
+
+Inspect a candidate, then fetch the chosen record explicitly with
+`--zbmath-id`. A similarity score is discovery evidence, not bibliographic
+verification.
+
+MathSciNet is an optional subscriber-only complement. When an MR number is
+already known, the helper requests the official GetItem BibTeX representation:
+
+```bash
+uv run python tools/fetch_bibliography.py --mr MR0728205
+```
+
+Institutional or remote access may work without additional configuration. If a
+session cookie is required, provide it only through the `MATHSCINET_COOKIE`
+environment variable; it is sent with the request and is never written to item
+metadata. Do not put a cookie in a command argument, tracked file, note, or
+shell history. The helper does not scrape MathSciNet search pages and reports a
+clear error when subscription access is unavailable.
+
+Use `--item` with a path relative to `references/` to enrich an existing item.
+Without it, the helper creates a metadata-only paper item. Existing nonempty
+fields are never overwritten: differing provider values are recorded under
+`bibliographic_conflicts`, while fields filled by a provider are recorded in
+`field_provenance`.
+
+API metadata establishes bibliographic identity and discovery provenance. It
+does not establish that a theorem has the required statement, assumptions, or
+scope, and it never by itself supports `proved/literature`.
+
+## 5. Prepare PDF or DjVu sources
 
 First check `references/derived/text/` and the local catalog for an existing
 reusable derivative. Agents must never invoke `pdftotext`, `pdftoppm`,
@@ -277,8 +345,10 @@ uv run python tools/reference_metadata.py --force             # also overwrite m
 ```
 
 The audit checks stable identities, workspace-relative paths, catalog freshness,
-and recorded resource hashes. A catalog entry establishes local identity and
-provenance; it does not establish a mathematical claim.
+recorded resource hashes, and raw metadata-response hashes. The generated
+catalog includes normalized bibliographic identity for local discovery. A
+catalog entry establishes local identity and provenance; it does not establish
+a mathematical claim.
 
 ### Correcting a catalog entry
 
@@ -313,7 +383,7 @@ follow the consequence and risk of the claim.
 Use [`templates/SOURCE-CHECK.md`](../templates/SOURCE-CHECK.md) for a durable
 verification record.
 
-## 7. Record the result honestly
+## 8. Record the result honestly
 
 Use `proved/literature` only when the source matches the exact claim and its
 conventions. Otherwise record the narrower sourced statement, a conditional
