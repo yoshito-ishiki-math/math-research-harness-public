@@ -14,6 +14,7 @@ import fitz
 from tools.extract_pdf_text import extract_pdf
 from tools.prepare_reference import (
     prepare,
+    publish_outputs,
     relabel_selected_pages,
     replace_with_cross_device_fallback,
 )
@@ -22,6 +23,55 @@ from tools.render_pdf_pages import render_pages
 
 
 class PrepareReferenceTests(unittest.TestCase):
+    def test_partial_publication_rolls_back(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            staged = root / "staged"
+            staged.mkdir()
+            (root / "text").write_text("old text")
+            (staged / "one").write_text("new text")
+            (staged / "two").write_text("new metadata")
+            with self.assertRaises(FileNotFoundError):
+                publish_outputs({staged / "one": root / "text", staged / "two": root / "metadata",
+                                 staged / "missing": root / "pdf"}, staged, True)
+            self.assertEqual((root / "text").read_text(), "old text")
+            self.assertFalse((root / "metadata").exists())
+
+    @unittest.skipUnless(shutil.which("ocrmypdf") and shutil.which("tesseract"), "requires OCR tools")
+    def test_mixed_pages_keep_native_text_and_ocr_scans_with_running_heads(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pdf = root / "mixed.pdf"
+            with fitz.open() as image:
+                page = image.new_page(width=480, height=180)
+                page.insert_text((20, 65), "Every finite space is compact.", fontsize=22)
+                pixels = page.get_pixmap(dpi=210, alpha=False)
+            with fitz.open() as document:
+                for _ in range(3):
+                    page = document.new_page()
+                    page.insert_text((42, 65), "This paragraph is searchable in the original digital paper.")
+                for header in ("", "Page 5"):
+                    page = document.new_page(width=520, height=300)
+                    if header:
+                        page.insert_text((30, 35), header)
+                    page.insert_image(fitz.Rect(20, 80, 500, 260), pixmap=pixels)
+                document.save(pdf)
+            result = prepare(pdf, output_root=root / "derived")
+            text = Path(result["text"]).read_text()
+            self.assertEqual(text.count("searchable in the original"), 3)
+            self.assertEqual(text.lower().count("finite space"), 2)
+            self.assertIn("Page 5", text)
+            metadata = json.loads(Path(result["metadata"]).read_text())
+            self.assertEqual(metadata["ocr_pages"], [4, 5])
+            self.assertTrue(Path(metadata["source_pdf"]).samefile(result["ocr_pdf"]))
+
+            files = [Path(result[name]) for name in ("text", "metadata", "ocr_pdf")]
+            before = [path.read_bytes() for path in files]
+            with self.assertRaises(subprocess.CalledProcessError):
+                prepare(pdf, mode="ocr", force=True, language="unavailable-test-language",
+                        output_root=root / "derived")
+            self.assertEqual([path.read_bytes() for path in files], before)
+
     def make_pdf(self, path: Path) -> None:
         document = fitz.open()
         page = document.new_page()

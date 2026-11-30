@@ -80,8 +80,9 @@ systems the restoration uses copy-on-write data, so unchanged mathlib sources
 and build artifacts share physical storage without making the projects share a
 writable directory.
 
-For the first project using a new dependency graph, allow the ordinary Lake and
-mathlib downloads and register their result with:
+For the first project using a new dependency graph, fetch the revisions in its
+existing manifest and register the resulting snapshot. Lake resolves new pins
+when creating a manifest for the first time.
 
 ```bash
 uv run python tools/lean_bootstrap.py \
@@ -218,8 +219,11 @@ also requires the record's `Formal project` link and `Theorem` field to resolve
 to the same declaration in that project's `formalization.yaml`. It checks that
 the manifest's source file exists, contains the named declaration, records
 `sorry_count: 0`, lists compiler-visible axioms, and belongs to a project with
-a pinned `lean-toolchain` and Lake file. It does not compile Lean or
-independently certify that the mathematical comparison was done correctly.
+a pinned `lean-toolchain` and Lake file. Ordinary lint checks declaration names
+and namespaces in the source. Strict lint elaborates each advertised source
+with the project's Lean environment and matches the full name against that
+file's compiler-generated declaration index. Prepare its dependencies first.
+The mathematical alignment and axiom audit still require their recorded checks.
 
 Start the project manifest from
 [`templates/FORMALIZATION.yaml`](../templates/FORMALIZATION.yaml). Keep

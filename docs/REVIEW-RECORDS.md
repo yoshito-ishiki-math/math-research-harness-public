@@ -84,7 +84,11 @@ TeX theorem semantics or establish agreement of the mathematical statements.
 
 Claim fingerprints include the parsed exact statement, evidence status,
 declared dependency graph, and bytes of directly linked local evidence files
-for the claim and all transitive dependencies. Work-state and review-link
+for the claim and all transitive dependencies. The statement runs to the next
+record field and includes its displayed formulas, lists and subsequent
+paragraphs. A numbered heading such as `### 1. Result` has identifier `1`.
+Recheck the scope of older reviews whose fingerprints omitted part of a
+statement or whose keys included the numbering period. Work-state and review-link
 changes are excluded. The traversal terminates on a cycle, but lint rejects
 cycles, including self-dependency and cross-thread cycles, with a displayed
 path. Hypothetical research routes belong in work notes rather than cyclic
@@ -92,7 +96,8 @@ proof dependencies.
 
 Paper fingerprints conservatively cover all `.tex`, `.bib`, `.sty`, `.cls`,
 `.bst`, `.bbx`, `.cbx`, `.def`, `.ltx`, and `.latexmkrc` inputs within the selected
-paper directory, excluding generated/cache directories. Added and removed
+paper directory, excluding generated/cache directories and the paper's
+Kicho `archives/` and `submission/` copies. Added and removed
 sources count as changes. This intentionally may require reconfirmation after
 a harmless source edit; it does not diagnose a mathematical defect. Keep
 archived sources outside the active paper source tree when they should not
@@ -122,7 +127,12 @@ uv run python tools/research_lint.py --strict
 ```
 
 The first command is the ordinary checkpoint check. The second is the paper
-readiness gate and checks all papers and owner-checked claims. In addition to
+readiness gate and checks all papers and owner-checked claims. It follows
+literal TeX inputs from each paper's `main.tex`, checks that each theorem-like
+result has a mapped label, and locates every mapped label in an active
+statement. It reports unresolved inputs for inspection. For documents that
+generate environments or labels through macros, check the compiled manuscript
+and use literal labels for the claim map. In addition to
 normal mapping checks, mapped load-bearing claims need an adequate evidence
 status and current passing proof and writing records. Report unrelated papers'
 migration debt separately; do not silently repair or certify their mathematics.

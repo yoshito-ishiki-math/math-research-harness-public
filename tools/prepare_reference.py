@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import errno
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +18,7 @@ try:
     from tools.extract_pdf_text import extract_pdf
     from tools.reference_utils import (
         command_version,
+        output_lock,
         parse_pages,
         require_commands,
         sha256,
@@ -27,6 +30,7 @@ except ModuleNotFoundError:  # Direct execution starts with tools/ on sys.path.
     from extract_pdf_text import extract_pdf
     from reference_utils import (
         command_version,
+        output_lock,
         parse_pages,
         require_commands,
         sha256,
@@ -53,11 +57,27 @@ def pdf_page_count(path: Path) -> int:
         return document.page_count
 
 
-def pdf_has_usable_text(path: Path, pages: list[int]) -> bool:
+def pdf_pages_needing_ocr(path: Path, pages: list[int]) -> list[int]:
+    missing = []
     with fitz.open(path) as document:
-        counts = [len(document[page - 1].get_text("text").strip()) for page in pages]
-    useful = sum(count >= 40 for count in counts)
-    return useful >= max(1, (len(counts) * 3 + 4) // 5)
+        for number in pages:
+            page = document[number - 1]
+            words = page.get_text("words")
+            images = page.get_image_info()
+            if not words or (images and sum(len(word[4]) for word in words) < 40):
+                missing.append(number)
+                continue
+            # A printed page number or running head can sit outside a scanned body.
+            for image in images:
+                box = fitz.Rect(image["bbox"])
+                if box.get_area() < 0.1 * page.cropbox.get_area():
+                    continue
+                covered = sum(len(word[4]) for word in words
+                              if box.contains(fitz.Rect(word[:4])))
+                if covered < 40:
+                    missing.append(number)
+                    break
+    return missing
 
 
 def djvu_page_count(path: Path, commands: list[list[str]]) -> int:
@@ -78,7 +98,7 @@ def djvu_text(
         text = completed.stdout.strip()
         useful += len(text) >= 40
         blocks.append(f"===== PAGE {page} / {total} =====\n{text}\n")
-    return "\n".join(blocks), useful >= max(1, (len(pages) * 3 + 4) // 5)
+    return "\n".join(blocks), useful == len(pages)
 
 
 def image_document_to_pdf(input_path: Path, output_path: Path) -> None:
@@ -95,16 +115,49 @@ def replace_with_cross_device_fallback(source: Path, target: Path) -> None:
     except OSError as error:
         if error.errno != errno.EXDEV:
             raise
-        shutil.copy2(source, target)
-        source.unlink()
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as handle:
+            local = Path(handle.name)
+        try:
+            shutil.copy2(source, local)
+            os.replace(local, target)
+            source.unlink()
+        finally:
+            local.unlink(missing_ok=True)
+
+
+def publish_outputs(outputs: dict[Path, Path], temporary: Path, force: bool) -> None:
+    """Install the completed files, rolling back earlier replacements on failure."""
+    backups = {}
+    installed = []
+    for staged, target in outputs.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            if not force:
+                raise FileExistsError(f"output exists (use --force to replace): {target}")
+            backup = temporary / (staged.name + ".previous")
+            shutil.copy2(target, backup)
+            backups[target] = backup
+    try:
+        for staged, target in outputs.items():
+            installed.append(target)
+            replace_with_cross_device_fallback(staged, target)
+    except BaseException:
+        for target in reversed(installed):
+            if target in backups:
+                replace_with_cross_device_fallback(backups[target], target)
+            else:
+                target.unlink(missing_ok=True)
+        raise
 
 
 def relabel_selected_pages(text: str, source_pages: list[int], source_total: int) -> str:
-    result = text
-    for extracted_page, source_page in reversed(list(enumerate(source_pages, start=1))):
-        marker = f"===== PAGE {extracted_page} / {len(source_pages)} ====="
-        result = result.replace(marker, f"===== PAGE {source_page} / {source_total} =====")
-    return result
+    lines = []
+    for line in text.splitlines(keepends=True):
+        match = re.fullmatch(r"===== PAGE (\d+) / (\d+) =====(\n?)", line)
+        if match and int(match[2]) == len(source_pages):
+            line = f"===== PAGE {source_pages[int(match[1]) - 1]} / {source_total} ====={match[3]}"
+        lines.append(line)
+    return "".join(lines)
 
 
 def prepare(
@@ -139,13 +192,17 @@ def prepare(
 
     hidden_djvu_text: str | None = None
     if source_kind == "pdf":
-        usable_text = pdf_has_usable_text(input_path, pages)
+        ocr_pages = pdf_pages_needing_ocr(input_path, pages)
+        usable_text = not ocr_pages
     else:
         hidden_djvu_text, usable_text = djvu_text(input_path, pages, total_pages, commands)
+        ocr_pages = [] if usable_text else pages
 
     selected_mode = mode
     if mode == "auto":
         selected_mode = "extract" if usable_text else "ocr"
+    if mode == "ocr":
+        ocr_pages = pages
     if mode == "extract" and not usable_text:
         raise RuntimeError("selected pages lack a usable text layer; use --mode ocr")
 
@@ -159,29 +216,31 @@ def prepare(
     existing = [path for path in expected_outputs if path.exists()]
     if existing and not force:
         raise FileExistsError(f"output exists (use --force to replace): {existing[0]}")
-    if force:
-        for path in existing:
-            path.unlink()
 
     djvu_rendered = False
-    with tempfile.TemporaryDirectory(prefix="prepare-reference-") as temporary_raw:
+    output_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".prepare-reference-", dir=output_root) as temporary_raw:
         temporary = Path(temporary_raw)
+        staged_text = temporary / text_output.name
+        staged_metadata = temporary / metadata_output.name
+        staged_ocr = temporary / ocr_output.name
+        outputs = {staged_text: text_output}
         if selected_mode == "extract":
             if source_kind == "pdf":
                 extract_pdf(
                     input_path,
-                    text_output,
-                    metadata_output=metadata_output,
+                    staged_text,
+                    metadata_output=staged_metadata,
                     pages_spec=pages_spec,
                     repair_glyphs=True,
                 )
             else:
                 assert hidden_djvu_text is not None
-                write_text_atomic(text_output, hidden_djvu_text)
+                write_text_atomic(staged_text, hidden_djvu_text)
         else:
             require_commands("ocrmypdf", "tesseract")
             ocr_input = input_path
-            ocr_pages_spec = pages_spec
+            ocr_pages_spec = ",".join(map(str, ocr_pages))
             if source_kind == "djvu":
                 require_commands("ddjvu")
                 rendered_tiff = temporary / "selected-pages.tiff"
@@ -196,63 +255,67 @@ def prepare(
                 ocr_pages_spec = None
                 djvu_rendered = True
 
-            temporary_ocr = temporary / "output.ocr.pdf"
             command = [
                 "ocrmypdf",
                 "--output-type",
                 "pdf",
                 "--rotate-pages",
-                "--deskew",
-                "--skip-text",
+                "--redo-ocr",
                 "--language",
                 language,
             ]
             if ocr_pages_spec is not None:
                 command.extend(["--pages", ocr_pages_spec])
-            command.extend([str(ocr_input), str(temporary_ocr)])
+            command.extend([str(ocr_input), str(staged_ocr)])
             run(command, commands)
-            ocr_output.parent.mkdir(parents=True, exist_ok=True)
-            replace_with_cross_device_fallback(temporary_ocr, ocr_output)
+            outputs[staged_ocr] = ocr_output
 
             extract_pdf(
-                ocr_output,
-                text_output,
-                metadata_output=metadata_output,
+                staged_ocr,
+                staged_text,
+                metadata_output=staged_metadata,
                 pages_spec=None if djvu_rendered else pages_spec,
                 repair_glyphs=True,
             )
             if djvu_rendered:
                 relabeled = relabel_selected_pages(
-                    text_output.read_text(encoding="utf-8"), pages, total_pages
+                    staged_text.read_text(encoding="utf-8"), pages, total_pages
                 )
-                write_text_atomic(text_output, relabeled)
+                write_text_atomic(staged_text, relabeled)
 
-    extractor_metadata: dict[str, object] = {}
-    if metadata_output.is_file():
-        extractor_metadata = json.loads(metadata_output.read_text(encoding="utf-8"))
-    metadata = {
-        **extractor_metadata,
-        "schema_version": 1,
-        "prepared_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "source_original": str(input_path),
-        "source_sha256": sha256(input_path),
-        "source_kind": source_kind,
-        "selected_mode": selected_mode,
-        "language": language if selected_mode == "ocr" else None,
-        "source_page_count": total_pages,
-        "source_pages": pages,
-        "output_text": str(text_output),
-        "output_ocr_pdf": str(ocr_output) if selected_mode == "ocr" else None,
-        "tools": {
-            "ocrmypdf": command_version("ocrmypdf") if selected_mode == "ocr" else None,
-            "tesseract": command_version("tesseract") if selected_mode == "ocr" else None,
-            "djvulibre": command_version("ddjvu") if source_kind == "djvu" else None,
-            "pymupdf": fitz.VersionBind,
-        },
-        "commands": commands,
-        "invocation": invocation or ["tools/prepare_reference.py", str(input_path)],
-    }
-    write_json_atomic(metadata_output, metadata)
+        extractor_metadata: dict[str, object] = {}
+        if staged_metadata.is_file():
+            extractor_metadata = json.loads(staged_metadata.read_text(encoding="utf-8"))
+        if extractor_metadata:
+            extractor_metadata["source_pdf"] = str(ocr_output.resolve() if selected_mode == "ocr" else input_path)
+            extractor_metadata["metadata_output"] = str(metadata_output)
+        metadata = {
+            **extractor_metadata,
+            "schema_version": 1,
+            "prepared_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "source_original": str(input_path),
+            "source_sha256": sha256(input_path),
+            "source_kind": source_kind,
+            "selected_mode": selected_mode,
+            "language": language if selected_mode == "ocr" else None,
+            "source_page_count": total_pages,
+            "source_pages": pages,
+            "ocr_pages": (pages if djvu_rendered else ocr_pages) if selected_mode == "ocr" else [],
+            "output_text": str(text_output),
+            "output_ocr_pdf": str(ocr_output) if selected_mode == "ocr" else None,
+            "tools": {
+                "ocrmypdf": command_version("ocrmypdf") if selected_mode == "ocr" else None,
+                "tesseract": command_version("tesseract") if selected_mode == "ocr" else None,
+                "djvulibre": command_version("ddjvu") if source_kind == "djvu" else None,
+                "pymupdf": fitz.VersionBind,
+            },
+            "commands": commands,
+            "invocation": invocation or ["tools/prepare_reference.py", str(input_path)],
+        }
+        write_json_atomic(staged_metadata, metadata)
+        outputs[staged_metadata] = metadata_output
+        with output_lock(output_root / f".{output_slug}.lock"):
+            publish_outputs(outputs, temporary, force)
     return {
         "source": str(input_path),
         "mode": selected_mode,

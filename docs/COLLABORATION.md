@@ -45,6 +45,10 @@ relevant ledger, cited evidence, and any applicable material from
 Store a reusable briefing under `briefings/outbound/`. A newer briefing may
 explicitly supersede an older one for the same recipient or purpose.
 
+The generator reads the catalog named in the ledger. It includes shared
+foundations when the ledger cites the file or the caller requests
+`--include-foundations`. The source line lists the files used to build the briefing.
+
 Preserve an inbound response under `briefings/inbound/` with its source and date.
 It is correspondence, not canonical proof evidence. When it yields a coherent
 durable package, absorb that package through a research note recording what was

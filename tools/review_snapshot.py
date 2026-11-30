@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from datetime import date
@@ -60,6 +61,7 @@ def claim_digest(root: Path, key: str, claims: dict[str, Claim]) -> str:
 
 SOURCE_SUFFIXES = {".tex", ".bib", ".sty", ".cls", ".bst", ".bbx", ".cbx", ".def", ".ltx"}
 GENERATED_DIRS = {"build", "dist", ".git", ".lake", ".venv", ".uv-cache"}
+KICHO_OUTPUT_DIRS = {"archives", "submission"}
 
 
 def manuscript_files(root: Path, paper: str) -> dict[str, str]:
@@ -69,18 +71,19 @@ def manuscript_files(root: Path, paper: str) -> dict[str, str]:
     if not directory.is_relative_to(root.resolve()) or not directory.is_dir():
         raise ValueError(f"missing or external paper directory: {paper}")
     files = {}
-    for path in sorted(directory.rglob("*")):
-        relative = path.relative_to(directory)
-        if any(part in GENERATED_DIRS for part in relative.parts):
-            continue
-        # Path.rglob does not follow directory symlinks. Do not silently omit one.
-        if path.is_symlink() and path.is_dir():
-            raise ValueError(f"review scope contains a directory symlink: {path}")
-        if path.suffix.lower() not in SOURCE_SUFFIXES and path.name != ".latexmkrc":
-            continue
-        if path.is_file() or path.is_symlink():
-            resolved = local_file(root, directory, str(relative))
-            files[f"{paper}/{relative.as_posix()}"] = file_digest(resolved)
+    for parent, dirs, names in os.walk(directory):
+        folder = Path(parent)
+        ignored = GENERATED_DIRS | KICHO_OUTPUT_DIRS if folder == directory else GENERATED_DIRS
+        dirs[:] = sorted(name for name in dirs if name not in ignored)
+        for name in dirs:
+            if (folder / name).is_symlink():
+                raise ValueError(f"review scope contains a directory symlink: {folder / name}")
+        for name in sorted(names):
+            path = folder / name
+            if path.suffix.lower() in SOURCE_SUFFIXES or name == ".latexmkrc":
+                relative = path.relative_to(directory)
+                resolved = local_file(root, directory, str(relative))
+                files[f"{paper}/{relative.as_posix()}"] = file_digest(resolved)
     if not files:
         raise ValueError(f"no manuscript sources in {paper}")
     return files

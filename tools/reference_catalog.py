@@ -205,12 +205,13 @@ def _safe_workspace_path(root: Path, raw: object) -> Path | None:
     return candidate
 
 
-def _audit_item(
+def item_resource_problems(
     root: Path,
     metadata_path: Path,
     payload: dict[str, object],
     *,
     verify_hashes: bool,
+    staged_item: Path | None = None,
 ) -> list[str]:
     problems: list[str] = []
     item_path = _safe_workspace_path(root, payload.get("item_path"))
@@ -226,6 +227,8 @@ def _audit_item(
             problems.append(f"resource {name!r} is not an object: {metadata_path}")
             continue
         path = _safe_workspace_path(root, raw_resource.get("path"))
+        if staged_item is not None and path is not None and path.is_relative_to(metadata_path.parent):
+            path = staged_item / path.relative_to(metadata_path.parent)
         if path is None or not path.is_file():
             problems.append(f"missing or unsafe resource {name!r}: {metadata_path}")
             continue
@@ -253,7 +256,7 @@ def audit_items(root: Path, item_paths: Iterable[Path]) -> dict[str, object]:
                 problems.append(f"duplicate selected item id: {item_id}")
             seen_ids.add(item_id)
             metadata_names[item_id] = metadata_path.relative_to(root).as_posix()
-        problems.extend(_audit_item(root, metadata_path, payload, verify_hashes=False))
+        problems.extend(item_resource_problems(root, metadata_path, payload, verify_hashes=False))
 
     catalog = read_json(root / "CATALOG.json")
     if not _incremental_catalog_is_usable(catalog):
@@ -299,7 +302,7 @@ def audit(root: Path) -> dict[str, object]:
         else:
             seen_ids.add(item_id)
 
-        problems.extend(_audit_item(root, metadata_path, payload, verify_hashes=True))
+        problems.extend(item_resource_problems(root, metadata_path, payload, verify_hashes=True))
 
         metadata_sources = payload.get("metadata_sources", [])
         if not isinstance(metadata_sources, list):

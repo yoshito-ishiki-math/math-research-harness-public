@@ -93,7 +93,7 @@ class PaperClaim:
 
 
 def field_value(text: str, name: str) -> str | None:
-    match = re.search(rf"(?m)^{re.escape(name)}:\s*(.*)$", text)
+    match = re.search(rf"(?m)^{re.escape(name)}:[ \t]*(.*)$", text)
     if not match:
         return None
     value_lines = [match.group(1).strip()]
@@ -118,7 +118,7 @@ def section_text(text: str, name: str) -> str:
 
 
 def without_fenced_code(text: str) -> str:
-    """Keep prose line positions, excluding examples in Markdown code fences."""
+    """Mask fenced examples while retaining offsets into the original Markdown."""
     output = []
     fence = None
     for line in text.splitlines(keepends=True):
@@ -126,22 +126,22 @@ def without_fenced_code(text: str) -> str:
             match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line.rstrip("\r\n"))
             if match and not (match[1][0] == "`" and "`" in match[2]):
                 fence = match[1]
-                output.append("\n")
+                output.append(re.sub(r"[^\r\n]", " ", line))
             else:
                 output.append(line)
         else:
             if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*", line):
                 fence = None
-            output.append("\n")
+            output.append(re.sub(r"[^\r\n]", " ", line))
     return "".join(output)
 
 
-def split_level_three_blocks(text: str) -> list[tuple[str, str, str]]:
-    text = without_fenced_code(text)
+def split_level_three_blocks(text: str, *, paper_labels: bool = False) -> list[tuple[str, str, str]]:
+    identifier = r"[^\s{}—]+" if paper_labels else r"[A-Za-z0-9][A-Za-z0-9._:-]*"
     headings = list(
         re.finditer(
-            r"(?m)^###\s+([A-Za-z0-9][A-Za-z0-9._:-]*)(?:[.\s—-]+)(.*)$",
-            text,
+            rf"(?m)^###[ \t]+({identifier})(?:[ \t—]+[-— \t]*(.*))?$",
+            without_fenced_code(text),
         )
     )
     blocks: list[tuple[str, str, str]] = []
@@ -150,11 +150,22 @@ def split_level_three_blocks(text: str) -> list[tuple[str, str, str]]:
         blocks.append(
             (
                 heading.group(1).strip(),
-                heading.group(2).strip(),
+                (heading.group(2) or "").strip(),
                 text[heading.start():end].strip(),
             )
         )
     return blocks
+
+
+def statement_text(block: str, visible: str) -> str | None:
+    start = re.search(r"(?m)^Statement:[ \t]*", visible)
+    if start is None:
+        return None
+    end = re.compile(
+        r"(?m)^(?:Status|Work state|Evidence|Dependencies|Owner check|"
+        r"Known obstruction|Next decisive check):"
+    ).search(visible, start.end())
+    return block[start.end():end.start() if end else len(block)].strip()
 
 
 def parse_claims(path: Path, thread: str) -> list[Claim]:
@@ -164,7 +175,10 @@ def parse_claims(path: Path, thread: str) -> list[Claim]:
     for claim_id, title, block in split_level_three_blocks(
         path.read_text(encoding="utf-8")
     ):
-        evidence = section_text(block, "Evidence")
+        visible = without_fenced_code(block)
+        if re.fullmatch(r"\d+\.", claim_id):
+            claim_id = claim_id[:-1]
+        evidence = section_text(visible, "Evidence")
         evidence_links = tuple(
             target
             for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", evidence)
@@ -175,13 +189,13 @@ def parse_claims(path: Path, thread: str) -> list[Claim]:
                 thread=thread,
                 claim_id=claim_id,
                 title=title,
-                status=field_value(block, "Status"),
-                work_state=field_value(block, "Work state"),
-                statement=field_value(block, "Statement"),
-                dependencies_raw=field_value(block, "Dependencies"),
+                status=field_value(visible, "Status"),
+                work_state=field_value(visible, "Work state"),
+                statement=statement_text(block, visible),
+                dependencies_raw=field_value(visible, "Dependencies"),
                 evidence_links=evidence_links,
                 path=path,
-                block=block,
+                block=visible,
             )
         )
     return claims
@@ -227,8 +241,9 @@ def parse_paper_claims(path: Path) -> list[PaperClaim]:
         return []
     mappings: list[PaperClaim] = []
     for label, _title, block in split_level_three_blocks(
-        path.read_text(encoding="utf-8")
+        path.read_text(encoding="utf-8"), paper_labels=True
     ):
+        block = without_fenced_code(block)
         mappings.append(
             PaperClaim(
                 theorem_label=label,

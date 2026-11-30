@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -71,7 +72,7 @@ class LeanBootstrapTests(unittest.TestCase):
             source = root / "dependency-source" / "mathlib"
             destination = project / ".lake" / "packages" / "mathlib"
             destination.parent.mkdir(parents=True)
-            subprocess.run(["cp", "-cR", str(source), str(destination)], check=True)
+            shutil.copytree(source, destination)
         return project
 
     def test_projects_with_different_root_names_share_a_cache_key(self) -> None:

@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import yaml
 
 try:
+    from tools.manuscript_labels import claim_label_problems
     from tools.research_records import (
         EVIDENCE_STATUSES,
         RESEARCH_MODES,
@@ -23,8 +27,9 @@ try:
         field_value,
         without_fenced_code,
     )
-    from tools.review_snapshot import local_file, record_problems
+    from tools.review_snapshot import GENERATED_DIRS, KICHO_OUTPUT_DIRS, local_file, record_problems
 except ModuleNotFoundError:  # Direct execution starts with tools/ on sys.path.
+    from manuscript_labels import claim_label_problems
     from research_records import (
         EVIDENCE_STATUSES,
         RESEARCH_MODES,
@@ -38,7 +43,7 @@ except ModuleNotFoundError:  # Direct execution starts with tools/ on sys.path.
         field_value,
         without_fenced_code,
     )
-    from review_snapshot import local_file, record_problems
+    from review_snapshot import GENERATED_DIRS, KICHO_OUTPUT_DIRS, local_file, record_problems
 
 
 @dataclass(frozen=True)
@@ -137,9 +142,54 @@ def lean_without_comments_and_strings(text: str) -> str:
     return "".join(output)
 
 
+def lean_source_declarations(source: Path) -> set[str]:
+    """Lightweight inventory for ordinary checks. Strict checks use Lean itself."""
+    scopes: list[str] = []
+    names = set()
+    name = r"(?:«[^»]+»|[\w'!?]+)(?:\.(?:«[^»]+»|[\w'!?]+))*"
+    commands = re.compile(r"(?m)^[ \t]*(?:noncomputable\s+)?(namespace|section|end)\b"
+                          rf"(?:[ \t]+({name}))?|\b(?:theorem|lemma|def|abbrev|opaque)\s+({name})")
+    text = lean_without_comments_and_strings(source.read_text(encoding="utf-8"))
+    for command in commands.finditer(text):
+        scope, identifier, declaration = command.groups()
+        if scope == "namespace":
+            scopes.append(identifier or "")
+        elif scope == "section":
+            scopes.append("")
+        elif scope == "end":
+            if scopes:
+                scopes.pop()
+        elif declaration.startswith("_root_."):
+            names.add(declaration.removeprefix("_root_."))
+        else:
+            names.add(".".join(part for part in [*scopes, declaration] if part))
+    return names
+
+
+def compiled_lean_declarations(project: Path, source: Path) -> set[str]:
+    """Read the declarations elaborated in this file, excluding its imports."""
+    with tempfile.TemporaryDirectory(prefix="lean-declarations-") as directory:
+        index = Path(directory) / "source.ilean"
+        command = ["lean", "-i", str(index), str(source.relative_to(project))]
+        env = os.environ.copy()
+        if (project / "lake-manifest.json").is_file():
+            command = ["lake", "env", *command]
+        else:
+            paths = [str(project / ".lake/build/lib/lean"), env.get("LEAN_PATH", "")]
+            env["LEAN_PATH"] = os.pathsep.join(path for path in paths if path)
+        run = subprocess.run(command, cwd=project, env=env, text=True, capture_output=True)
+        if run.returncode:
+            raise ValueError((run.stdout + run.stderr).strip()[-1000:] or "Lean failed")
+        declarations = json.loads(index.read_text(encoding="utf-8")).get("decls")
+        if not isinstance(declarations, dict):
+            raise ValueError("Lean did not produce a declaration index for this source")
+        return set(declarations)
+
+
 def lint_formalization_manifests(
     root: Path,
     issues: list[Issue],
+    *, strict: bool = False,
 ) -> dict[Path, set[str]]:
     projects: dict[Path, set[str]] = {}
     manifests = sorted((root / "formalizations").glob("**/formalization.yaml"))
@@ -147,6 +197,8 @@ def lint_formalization_manifests(
         project = manifest_path.parent.resolve()
         declarations: set[str] = set()
         projects[project] = declarations
+        advertised: set[str] = set()
+        source_names: dict[Path, set[str]] = {}
         try:
             document = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
         except yaml.YAMLError as error:
@@ -271,7 +323,7 @@ def lint_formalization_manifests(
                 )
                 continue
             declaration = declaration.strip()
-            if declaration in declarations:
+            if declaration in advertised:
                 add(
                     issues,
                     "formalization.duplicate-declaration",
@@ -279,7 +331,7 @@ def lint_formalization_manifests(
                     f"duplicate declaration: {declaration}",
                     root,
                 )
-            declarations.add(declaration)
+            advertised.add(declaration)
             if sorry_count != 0:
                 add(
                     issues,
@@ -328,14 +380,14 @@ def lint_formalization_manifests(
                     root,
                 )
                 continue
-            final_name = declaration.rsplit(".", 1)[-1]
-            source_text = lean_without_comments_and_strings(
-                source.read_text(encoding="utf-8")
-            )
-            if not re.search(
-                rf"\b(?:theorem|lemma|def)\s+{re.escape(final_name)}\b",
-                source_text,
-            ):
+            if source not in source_names:
+                try:
+                    source_names[source] = (compiled_lean_declarations(project, source)
+                                            if strict else lean_source_declarations(source))
+                except (OSError, ValueError) as error:
+                    source_names[source] = set()
+                    add(issues, "formalization.source-check-failed", source, str(error), root)
+            if declaration not in source_names[source]:
                 add(
                     issues,
                     "formalization.declaration-not-in-source",
@@ -343,6 +395,8 @@ def lint_formalization_manifests(
                     f"listed declaration was not found: {declaration}",
                     root,
                 )
+            else:
+                declarations.add(declaration)
             comparator_raw = result.get("comparator_config")
             if comparator_raw is not None:
                 if not isinstance(comparator_raw, str) or not comparator_raw.strip():
@@ -465,9 +519,20 @@ def lint_formalization_progress(root: Path, issues: list[Issue]) -> None:
 
 def local_markdown_links(root: Path) -> list[tuple[Path, str]]:
     links: list[tuple[Path, str]] = []
-    for path in sorted(root.rglob("*.md")):
-        if any(part in {".git", ".venv", "build"} for part in path.parts):
-            continue
+    ignored = GENERATED_DIRS | {".research-scratch", "__pycache__"}
+    paths = []
+    for directory, dirs, names in os.walk(root):
+        folder = Path(directory)
+        if folder in (root / "references", root / "data"):
+            dirs.clear()
+            names = [name for name in names if name == "README.md"]
+        else:
+            dirs[:] = [name for name in dirs if name not in ignored]
+            if folder.parent == root and re.fullmatch(r"paper[1-9]\d*", folder.name):
+                dirs[:] = [name for name in dirs if name not in KICHO_OUTPUT_DIRS]
+        paths.extend(folder / name for name in names
+                     if name.endswith(".md") and name != "vocabulary-report.md")
+    for path in sorted(paths):
         text = without_fenced_code(path.read_text(encoding="utf-8"))
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
             if target.startswith(("http://", "https://", "mailto:", "#")):
@@ -674,7 +739,7 @@ def lint_review_record(root: Path, source: Path, reference: str | None, kind: st
 def lint_repository(root: Path, strict: bool = False) -> list[Issue]:
     root = root.resolve()
     issues: list[Issue] = []
-    formal_projects = lint_formalization_manifests(root, issues)
+    formal_projects = lint_formalization_manifests(root, issues, strict=strict)
     lint_formalization_progress(root, issues)
     index_path = root / "threads" / "INDEX.md"
     if not index_path.exists():
@@ -810,7 +875,11 @@ def lint_repository(root: Path, strict: bool = False) -> list[Issue]:
                 root,
             )
             continue
-        for mapping in parse_paper_claims(paper_path):
+        mappings = parse_paper_claims(paper_path)
+        if strict:
+            for path, message in claim_label_problems(root, paper_directory, {m.theorem_label for m in mappings}):
+                add(issues, "paper.claim-label-coverage", path, message, root)
+        for mapping in mappings:
             if not mapping.canonical_claim or mapping.canonical_claim not in claims_by_key:
                 add(
                     issues,
@@ -870,7 +939,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate durable research records.")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--json", action="store_true", dest="as_json")
-    parser.add_argument("--strict", action="store_true", help="Treat incomplete or stale review records as errors.")
+    parser.add_argument("--strict", action="store_true",
+                        help="check manuscript label coverage, elaborate listed Lean sources, and require current reviews")
     args = parser.parse_args(argv)
     issues = lint_repository(args.root, strict=args.strict)
     errors = sum(issue.severity == "error" for issue in issues)

@@ -95,8 +95,9 @@ catalog is missing or malformed, it falls back to a full rebuild.
 Prefer a versioned identifier. An unversioned identifier is allowed, but the
 metadata warns that only the downloaded hashes pin the local bytes. Existing
 items are reused without network requests. Use `--source-only` or `--pdf-only`
-for a focused need and `--force` only when deliberately replacing that exact
-item.
+for a focused need. Adding `--force` refreshes the selected resources and
+retains the other originals and their provenance. A failed replacement keeps
+the previously catalogued item available.
 
 Set an informative HTTP identity when appropriate:
 
@@ -198,8 +199,12 @@ uv run python tools/prepare_reference.py path/to/source.pdf \
 
 The original is never modified. Text and metadata go under
 `references/derived/text/`; OCR PDFs go under `references/derived/ocr/`.
-Metadata records the source hash, page map, selected mode, tool versions,
-subprocess commands, and invocation.
+Metadata records the source hash, page map, selected mode, OCR page numbers,
+tool versions, subprocess commands, and invocation. Automatic preparation
+inspects each selected PDF page. It sends scans and pages with scant text over
+a large image to OCR while preserving the native text of digital pages.
+Refreshing an existing derivative installs the searchable PDF, text and metadata
+after the entire replacement has been prepared.
 
 Use `--mode extract` to require an existing text layer, `--mode ocr` to force a
 new searchable derivative, and `--language` to select installed recognition

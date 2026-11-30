@@ -54,6 +54,53 @@ class ReviewChecksTests(unittest.TestCase):
     def claims(self) -> dict[str, Claim]:
         return {claim.key: claim for claim in parse_claims(self.catalog, "demo")}
 
+    def test_published_snapshot_example_uses_the_numeric_coordinate(self) -> None:
+        public_root = Path(__file__).resolve().parents[1]
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            code = snapshot_main(["--root", str(public_root), "--kind", "proof",
+                                  "--paper", "paper1", "--claim", "sample-inquiry:1"])
+        self.assertEqual(code, 0)
+        self.assertEqual(set(yaml.safe_load(output.getvalue())["claims"]), {"sample-inquiry:1"})
+
+    def test_statement_digest_includes_math_lists_and_fenced_math(self) -> None:
+        original = self.catalog.read_text().replace(
+            "Statement: A holds.", "Statement: Suppose A holds.\n\n- First condition.\n\n"
+            "$$x \\le 1.$$\n\n~~~math\ny = 2\n~~~"
+        )
+        self.catalog.write_text(original)
+        self.install_reviews()
+        reviewed = self.catalog.read_text()
+        for old, new in [("First condition", "Second condition"), ("le 1", "le 3"), ("y = 2", "y = 4")]:
+            with self.subTest(old=old):
+                self.catalog.write_text(reviewed.replace(old, new))
+                self.assertIn("paper.proof-review", {i.code for i in lint_repository(self.root, strict=True)})
+
+    def test_strict_coverage_follows_the_manuscript_in_both_directions(self) -> None:
+        self.install_reviews()
+        (self.paper / "sections").mkdir()
+        (self.paper / "main.tex").write_text(
+            "\\newtheorem{result}{Theorem}\n\\begin{document}\n\\input{sections/results}\n\\end{document}\n"
+        )
+        current = self.paper / "sections/results.tex"
+        current.write_text(
+            "% \\begin{theorem}\\label{comment}\\end{theorem}\n"
+            "\\iffalse\\begin{lemma}\\label{inactive}\\end{lemma}\\fi\n"
+            "\\begin{result}\\label{thm:new}An assertion.\\end{result}\n"
+            "\\begin{verbatim}\\begin{lemma}\\label{example}\\end{lemma}\\end{verbatim}\n"
+        )
+        (self.paper / "unused.tex").write_text(r"\begin{lemma}\label{thm:test}\end{lemma}")
+        coverage = [i.message for i in lint_repository(self.root, strict=True)
+                    if i.code == "paper.claim-label-coverage"]
+        self.assertEqual(len(coverage), 2)
+        self.assertTrue(any("thm:new" in message for message in coverage))
+        self.assertTrue(any("thm:test" in message for message in coverage))
+        current.write_text(current.read_text().replace("thm:new", "thm:test"))
+        self.assertNotIn("paper.claim-label-coverage", {i.code for i in lint_repository(self.root, strict=True)})
+        with current.open("a") as stream:
+            stream.write(r"\begin{theorem}\label{thm:test}Second theorem.\end{theorem}")
+        self.assertTrue(any("duplicate statement label" in i.message
+                            for i in lint_repository(self.root, strict=True)))
+
     def install_reviews(self) -> None:
         self.catalog.write_text(self.catalog.read_text() +
                                 "\nOwner check: [Confirmation](notes/owner.yaml)\n")
@@ -192,6 +239,10 @@ class ReviewChecksTests(unittest.TestCase):
         self.assertEqual(record_problems(self.root, record_path, record, "proof", "demo:B", self.claims(), "paper1"), [])
         (self.paper / "build").mkdir()
         (self.paper / "build/output.tex").write_text("generated")
+        for name in ("archives", "submission"):
+            directory = self.paper / name / "source"
+            directory.mkdir(parents=True)
+            (directory / "main.tex").write_text("Kicho release copy")
         self.assertEqual(record["files"], manuscript_files(self.root, "paper1"))
         extra.write_text("second")
         self.assertIn("extra review input changed: diagram.svg",

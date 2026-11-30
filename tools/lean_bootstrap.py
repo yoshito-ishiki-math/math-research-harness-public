@@ -410,11 +410,24 @@ def _backup_incomplete(packages_dir: Path) -> Path:
 
 
 def _run_fetch(project: Path) -> None:
-    subprocess.run(["lake", "update"], cwd=project, check=True)
-    manifest = _load_manifest(project)
-    dependencies = _git_dependencies(manifest)
-    if any(dependency.name == "mathlib" for dependency in dependencies):
-        subprocess.run(["lake", "exe", "cache", "get"], cwd=project, check=True)
+    manifest = project / "lake-manifest.json"
+    locked = manifest.read_bytes() if manifest.is_file() else None
+    try:
+        if locked is None:
+            subprocess.run(["lake", "--keep-toolchain", "update"], cwd=project, check=True)
+        else:
+            # Loading a workspace materializes the revisions in its manifest.
+            # "lake update" resolves the original branches again.
+            subprocess.run(["lake", "env", "lean", "--version"], cwd=project, check=True)
+        dependencies = _git_dependencies(_load_manifest(project))
+        if any(dependency.name == "mathlib" for dependency in dependencies):
+            subprocess.run(["lake", "exe", "cache", "get"], cwd=project, check=True)
+    finally:
+        if locked is not None and (not manifest.is_file() or manifest.read_bytes() != locked):
+            with tempfile.NamedTemporaryFile(dir=project, delete=False) as backup:
+                backup.write(locked)
+            os.replace(backup.name, manifest)
+            raise BootstrapError("Lake changed the locked manifest; restored its original contents")
 
 
 def prepare_project(
@@ -508,7 +521,7 @@ def prepare_project(
         _run_fetch(project)
         refreshed = read_project_spec(project)
         if refreshed.cache_key != spec.cache_key:
-            raise BootstrapError("lake update changed the pinned dependency graph")
+            raise BootstrapError("dependency fetch changed the pinned dependency graph")
         fetched_errors = package_errors(refreshed.packages_dir, refreshed.dependencies)
         if fetched_errors:
             raise BootstrapError("fetched packages are incomplete: " + "; ".join(fetched_errors))
@@ -550,7 +563,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--fetch",
         action="store_true",
-        help="run lake update and the mathlib cache fetch when no snapshot exists",
+        help="fetch locked dependencies, or resolve them when creating a new manifest",
     )
     parser.add_argument(
         "--replace-incomplete",

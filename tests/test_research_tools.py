@@ -414,11 +414,53 @@ class ResearchToolsTests(unittest.TestCase):
                 "test-thread",
                 "Determine the exact boundary.",
                 "Reviewer A",
+                include_foundations=True,
             )
             self.assertIn("Determine the exact boundary.", briefing)
             self.assertIn("No admitted facts.", briefing)
             self.assertIn("No mathematical results have been established", briefing)
             self.assertIn("Do not change owner direction", briefing)
+
+    def test_briefing_uses_only_applicable_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_root(directory)
+            create_thread(root, "sample", "Sample", "Study", "active", "none", "test")
+            thread = root / "threads/sample"
+            ledger = thread / "LEDGER.md"
+            catalog = thread / "RESULTS.md"
+            (thread / "CLAIMS.md").rename(catalog)
+            ledger.write_text(ledger.read_text().replace("CLAIMS.md", "RESULTS.md"))
+            foundations = root / "docs/PROJECT-FOUNDATIONS.md"
+            foundations.unlink()
+            report = build_briefing(root, "sample", "Question", "Reader")
+            sources = next(line for line in report.splitlines() if line.startswith("Prepared from:"))
+            self.assertIn("threads/sample/RESULTS.md", sources)
+            self.assertNotIn("CLAIMS.md", sources)
+            self.assertNotIn("PROJECT-FOUNDATIONS", report)
+            foundations.write_text("# Foundations\n\nApplicable convention.\n")
+            ledger.write_text(ledger.read_text() + "\nSee [foundations](../../docs/PROJECT-FOUNDATIONS.md).\n")
+            self.assertIn("Applicable convention.", build_briefing(root, "sample", "Question", "Reader"))
+
+    def test_formal_declarations_keep_their_namespace(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_root(directory)
+            project = self.make_formal_project(root)
+            source = project / "Solution.lean"
+            source.write_text("theorem Test.formalTheorem : True := True.intro\n")
+            code = "formalization.declaration-not-in-source"
+            self.assertNotIn(code, {i.code for i in lint_repository(root)})
+            source.write_text("namespace Wrong\ntheorem formalTheorem : True := True.intro\nend Wrong\n")
+            self.assertIn(code, {i.code for i in lint_repository(root)})
+
+    def test_ignored_scratch_links_do_not_block_formal_records(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.make_root(directory)
+            scratch = root / ".research-scratch/sample/work/draft.md"
+            scratch.parent.mkdir(parents=True)
+            scratch.write_text("[Next step](missing.md)\n")
+            self.assertNotIn("markdown.broken-link", {i.code for i in lint_repository(root)})
+            (root / "STEERING.md").write_text("[Actual missing source](missing.md)\n")
+            self.assertIn("markdown.broken-link", {i.code for i in lint_repository(root)})
 
 
 if __name__ == "__main__":

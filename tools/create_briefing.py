@@ -6,6 +6,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+try:
+    from tools.research_records import field_value, without_fenced_code
+except ModuleNotFoundError:
+    from research_records import field_value, without_fenced_code
+
 
 def now() -> datetime:
     return datetime.now().astimezone()
@@ -23,27 +28,35 @@ def safe_slug(value: str) -> str:
     return slug or "briefing"
 
 
-def build_briefing(root: Path, thread: str, question: str, recipient: str) -> str:
+def build_briefing(root: Path, thread: str, question: str, recipient: str,
+                   *, include_foundations: bool = False) -> str:
     root = root.resolve()
     question = " ".join(question.split())
     recipient = " ".join(recipient.split())
     thread_dir = root / "threads" / thread
-    required = {
-        "project foundations": root / "docs" / "PROJECT-FOUNDATIONS.md",
-        "steering": root / "STEERING.md",
-        "ledger": thread_dir / "LEDGER.md",
-    }
-    missing = [str(path) for path in required.values() if not path.exists()]
-    if missing:
-        raise FileNotFoundError("missing briefing source: " + ", ".join(missing))
-    claims_path = thread_dir / "CLAIMS.md"
-    claims = claims_path.read_text(encoding="utf-8") if claims_path.exists() else "No separate claim catalog."
+    ledger = thread_dir / "LEDGER.md"
+    ledger_text = without_fenced_code(ledger.read_text(encoding="utf-8"))
+    sources = []
+    if include_foundations or "PROJECT-FOUNDATIONS.md" in ledger_text:
+        sources.append(("Applicable project foundations", root / "docs/PROJECT-FOUNDATIONS.md"))
+    sources.extend([("Current owner direction", root / "STEERING.md"),
+                    ("Established thread state", ledger)])
+    catalog = field_value(ledger_text, "Claim catalog")
+    if catalog and catalog != "inline":
+        sources.append(("Durable claims and evidence", thread_dir / catalog))
+    elif not catalog and (thread_dir / "CLAIMS.md").is_file():
+        sources.append(("Durable claims and evidence", thread_dir / "CLAIMS.md"))
+    provenance = ", ".join(path.relative_to(root).as_posix() for _, path in sources)
+    sections = "\n\n".join(
+        f"## {heading}\n\n{strip_title(path.read_text(encoding='utf-8'))}"
+        for heading, path in sources
+    )
     moment = now()
     return f"""# Research briefing: {question}
 
 Date: {moment.isoformat(timespec='seconds')}
 Prepared for: {recipient}
-Prepared from: docs/PROJECT-FOUNDATIONS.md, STEERING.md, threads/{thread}/LEDGER.md, threads/{thread}/CLAIMS.md
+Prepared from: {provenance}
 Supersedes: none
 
 ## Delegated question
@@ -54,21 +67,7 @@ Return an exact mathematical statement, argument or counterexample, assumptions,
 and any unresolved step. Distinguish proof, computation, source evidence, and
 heuristic evidence.
 
-## Applicable project foundations
-
-{strip_title(required['project foundations'].read_text(encoding='utf-8'))}
-
-## Current owner direction
-
-{strip_title(required['steering'].read_text(encoding='utf-8'))}
-
-## Established thread state
-
-{strip_title(required['ledger'].read_text(encoding='utf-8'))}
-
-## Durable claims and evidence
-
-{strip_title(claims)}
+{sections}
 
 ## Authority boundary
 
@@ -86,9 +85,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--output", type=Path)
     parser.add_argument("--stdout", action="store_true")
+    parser.add_argument("--include-foundations", action="store_true",
+                        help="include shared foundations even when the ledger does not cite them")
     args = parser.parse_args(argv)
     try:
-        content = build_briefing(args.root, args.thread, args.question, args.recipient)
+        content = build_briefing(args.root, args.thread, args.question, args.recipient,
+                                 include_foundations=args.include_foundations)
     except FileNotFoundError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

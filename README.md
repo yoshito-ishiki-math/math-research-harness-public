@@ -118,6 +118,8 @@ uv run python tools/research_lint.py
 
 Missing or stale review records are migration warnings in the ordinary check.
 Use `uv run python tools/research_lint.py --strict` for manuscript readiness.
+It checks active theorem labels against the claim map and uses the project's
+Lean compiler for declarations advertised in a formalization manifest.
 The read-only `tools/review_snapshot.py` prints pending record templates; it
 does not approve reviews or change claim status.
 

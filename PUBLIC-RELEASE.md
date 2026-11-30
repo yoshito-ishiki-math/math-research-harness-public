@@ -28,8 +28,8 @@ visible through GitHub hosting and noreply commit metadata.
 Store personal configuration, source material, and generated evidence outside
 this public checkout or in explicitly ignored private locations. Ignoring a file
 does not remove it from existing history. Review additions before future pushes.
-A vocabulary tool's output contains private source excerpts even when its code
-is safe to distribute.
+The vocabulary checker can include private source excerpts in its reports.
+Git ignores the standard report filenames throughout the template.
 
 ## Validation limits
 
@@ -40,7 +40,11 @@ services require their own project-specific setup and validation.
 
 ## Release checks
 
-85 repository tests passed. Research-record lint and the strict sample claim-catalog audit passed.
+97 repository tests passed, including replay of a pinned Lean dependency after
+its branch advanced, compiler checks of qualified declaration names, and OCR
+of mixed digital and scanned pages. The sample passes ordinary and strict
+research-record lint and the strict claim-catalog audit. Its ten manuscript
+input hashes also match before and after Kicho archive and submission.
 The release file scan found no configured personal identifiers, local home paths,
 private-key blocks, or recognized access-token patterns. This scan is bounded
 by its patterns; it is not a guarantee about arbitrary future additions.

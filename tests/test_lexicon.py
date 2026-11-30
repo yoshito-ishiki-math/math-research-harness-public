@@ -3,6 +3,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,6 +21,19 @@ from tools.lexicon import (
     render_markdown,
     resolve_report_paths,
 )
+
+
+class VocabularyOutputTests(unittest.TestCase):
+    def test_standard_reports_are_private_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            shutil.copyfile(Path(__file__).resolve().parents[1] / ".gitignore", root / ".gitignore")
+            target = root / "paper1/sections/main.tex"
+            paths = resolve_report_paths([target])
+            relative = [str(path.relative_to(root)) for path in paths]
+            ignored = subprocess.check_output(["git", "check-ignore", "--", *relative], cwd=root, text=True)
+            self.assertEqual(ignored.splitlines(), relative)
 
 
 FILLER = (

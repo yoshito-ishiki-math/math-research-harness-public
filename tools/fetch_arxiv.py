@@ -16,11 +16,11 @@ from typing import Callable
 from urllib.parse import urlparse
 
 try:
-    from tools.reference_catalog import audit_items, refresh_catalog_items
-    from tools.reference_utils import sha256, write_json_atomic
+    from tools.reference_catalog import audit_items, item_resource_problems, refresh_catalog_items
+    from tools.reference_utils import output_lock, sha256, write_json_atomic
 except ModuleNotFoundError:  # Direct execution starts with tools/ on sys.path.
-    from reference_catalog import audit_items, refresh_catalog_items
-    from reference_utils import sha256, write_json_atomic
+    from reference_catalog import audit_items, item_resource_problems, refresh_catalog_items
+    from reference_utils import output_lock, sha256, write_json_atomic
 
 
 def describe_item(root: Path, item_id: str) -> None:
@@ -189,15 +189,18 @@ def identify_source(path: Path) -> str:
     return "tex"
 
 
+SOURCE_FILENAMES = {
+    "pdf": "source.pdf",
+    "tar-gzip": "source.tar.gz",
+    "tar": "source.tar",
+    "gzip": "source.tex.gz",
+    "tex": "source.tex",
+}
+
+
 def install_source(download: Path, original: Path, source: Path) -> tuple[Path, list[str]]:
     kind = identify_source(download)
-    stored = original / {
-        "pdf": "source.pdf",
-        "tar-gzip": "source.tar.gz",
-        "tar": "source.tar",
-        "gzip": "source.tex.gz",
-        "tex": "source.tex",
-    }[kind]
+    stored = original / SOURCE_FILENAMES[kind]
     stored.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(download, stored)
 
@@ -260,13 +263,6 @@ def fetch(
     root = root.resolve()
     item = root / "items" / "arxiv" / key
     metadata_path = item / "item.json"
-    previous: dict[str, object] = {}
-    if metadata_path.is_file():
-        previous = json.loads(metadata_path.read_text(encoding="utf-8"))
-
-    previous_resources = previous.get("resources", {})
-    resources = dict(previous_resources) if isinstance(previous_resources, dict) else {}
-    extracted = list(previous.get("extracted_source_files", []))
     downloaded_this_run = False
     download = downloader or (
         lambda url, destination, headers: curl_download(
@@ -280,10 +276,19 @@ def fetch(
     # not destroy a valid existing item before its replacement is ready.
     root.mkdir(parents=True, exist_ok=True)
     item.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".fetch-arxiv-", dir=root) as temporary_raw:
+    with output_lock(root / ".fetch-arxiv.lock"), tempfile.TemporaryDirectory(
+        prefix=".fetch-arxiv-", dir=root
+    ) as temporary_raw:
+        previous: dict[str, object] = {}
+        if metadata_path.is_file():
+            previous = json.loads(metadata_path.read_text(encoding="utf-8"))
+
+        previous_resources = previous.get("resources", {})
+        resources = dict(previous_resources) if isinstance(previous_resources, dict) else {}
+        extracted = list(previous.get("extracted_source_files", []))
         temporary = Path(temporary_raw)
         staged_item = temporary / "item"
-        if item.exists() and metadata_path.is_file() and not force:
+        if item.is_dir():
             shutil.copytree(item, staged_item)
         else:
             staged_item.mkdir()
@@ -298,7 +303,8 @@ def fetch(
             return destination.relative_to(root).as_posix()
 
         if want_source:
-            existing_sources = sorted(original.glob("source.*"))
+            existing_sources = sorted(path for path in original.iterdir()
+                                      if path.name in SOURCE_FILENAMES.values() and path.is_file())
             if existing_sources and not force:
                 stored_source = existing_sources[0]
                 cached = resources.get("source", {})
@@ -319,6 +325,10 @@ def fetch(
                 network = download(
                     f"https://arxiv.org/e-print/{arxiv_id}", source_download, headers
                 )
+                for old_source in existing_sources:
+                    old_source.unlink()
+                if source.exists():
+                    shutil.rmtree(source)
                 stored_source, extracted = install_source(source_download, original, source)
                 resources["source"] = {
                     "status": "downloaded",
@@ -401,28 +411,37 @@ def fetch(
         }
         write_json_atomic(staged_metadata_path, payload)
 
+        problems = item_resource_problems(root, metadata_path, payload,
+                                          verify_hashes=False, staged_item=staged_item)
+        if problems:
+            raise RuntimeError("\n".join(problems))
+
         previous_item = temporary / "previous-item"
+        catalog_path = root / "CATALOG.json"
+        catalog_backup = temporary / "previous-catalog.json"
+        if update_catalog and catalog_path.is_file():
+            shutil.copy2(catalog_path, catalog_backup)
         if item.exists():
             item.rename(previous_item)
         try:
             staged_item.rename(item)
+            if not previous.get("bibliographic_identity"):
+                describe_item(root, f"arxiv:{key}")
+            catalog_result = audit_result = None
+            if update_catalog:
+                catalog_result = refresh_catalog_items(root, [item])
+                audit_result = audit_items(root, [item])
         except BaseException:
-            if previous_item.exists() and not item.exists():
+            if item.exists():
+                item.rename(temporary / "failed-item")
+            if previous_item.exists():
                 previous_item.rename(item)
+            if update_catalog:
+                if catalog_backup.exists():
+                    catalog_backup.replace(catalog_path)
+                else:
+                    catalog_path.unlink(missing_ok=True)
             raise
-
-    # Describe the committed item even inside a batch, so a fetched source is
-    # searchable by author and title without a separate full metadata run.
-    if not previous.get("bibliographic_identity"):
-        # Existing enriched fields are preserved; use reference_metadata.py for
-        # an explicit metadata refresh after changing the downloaded source.
-        describe_item(root, f"arxiv:{key}")
-
-    catalog_result: dict[str, object] | None = None
-    audit_result: dict[str, object] | None = None
-    if update_catalog:
-        catalog_result = refresh_catalog_items(root, [item])
-        audit_result = audit_items(root, [item])
 
     return {
         "arxiv_id": arxiv_id,
@@ -477,9 +496,9 @@ def fetch_many(
         # Keep successfully completed earlier items discoverable if a later fetch fails.
         completed_items = [root / str(result["item"]) for result in results]
         if completed_items:
-            catalog_result = refresh_catalog_items(root, completed_items)
-
-    audit_result = audit_items(root, completed_items)
+            with output_lock(root / ".fetch-arxiv.lock"):
+                catalog_result = refresh_catalog_items(root, completed_items)
+                audit_result = audit_items(root, completed_items)
     return {
         "items": results,
         "catalog": catalog_result,
@@ -502,7 +521,7 @@ def main() -> None:
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--source-only", action="store_true")
     selection.add_argument("--pdf-only", action="store_true")
-    parser.add_argument("--force", action="store_true", help="replace this exact local item")
+    parser.add_argument("--force", action="store_true", help="refresh the selected resources of this item")
     parser.add_argument(
         "--user-agent",
         default=DEFAULT_USER_AGENT,

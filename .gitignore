@@ -24,3 +24,5 @@ data/*
 # Build outputs of the manuscript vocabulary check.
 tools/vocab/corpus.json
 tools/vocab/unigrams.tsv
+vocabulary-report.json
+vocabulary-report.md

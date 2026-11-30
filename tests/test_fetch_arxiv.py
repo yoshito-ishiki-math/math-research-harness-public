@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import tarfile
@@ -19,6 +20,46 @@ from tools.fetch_arxiv import (
 
 
 class FetchArxivTests(unittest.TestCase):
+    def test_forced_partial_refresh_preserves_other_resources(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_bytes = b"\\documentclass{article}\n"
+            pdf_bytes = b"%PDF-1.4\nfirst\n%%EOF\n"
+
+            def download(url, destination, headers):
+                destination.write_bytes(source_bytes if "/e-print/" in url else pdf_bytes)
+                return {}
+
+            identifier = "2099.00001v2"
+            first = fetch(identifier, root=root, downloader=download)
+            item = root / first["item"]
+            original = item / "original"
+            attachment = original / "source.notes.txt"
+            attachment.write_text("Supplementary local notes.")
+            extracted = item / "source/arxiv-source.tex"
+            pdf_bytes = b"%PDF-1.4\nsecond\n%%EOF\n"
+            fetch(identifier, root=root, want_source=False, force=True, downloader=download)
+            self.assertEqual((original / "source.tex").read_bytes(), source_bytes)
+            self.assertEqual(extracted.read_bytes(), source_bytes)
+            self.assertEqual((original / "paper.pdf").read_bytes(), pdf_bytes)
+
+            source_bytes = gzip.compress(b"\\documentclass{article}\nUpdated\n")
+            fetch(identifier, root=root, want_pdf=False, force=True, downloader=download)
+            self.assertFalse((original / "source.tex").exists())
+            self.assertEqual((original / "source.tex.gz").read_bytes(), source_bytes)
+            self.assertIn("Updated", extracted.read_text())
+            self.assertEqual((original / "paper.pdf").read_bytes(), pdf_bytes)
+            self.assertEqual(reference_catalog.audit(root)["status"], "ok")
+            self.assertEqual(attachment.read_text(), "Supplementary local notes.")
+
+            saved = {path: path.read_bytes() for path in item.rglob("*") if path.is_file()}
+            catalog = (root / "CATALOG.json").read_bytes()
+            with patch("tools.fetch_arxiv.audit_items", side_effect=RuntimeError("catalog failure")):
+                with self.assertRaisesRegex(RuntimeError, "catalog failure"):
+                    fetch(identifier, root=root, want_pdf=False, force=True, downloader=download)
+            self.assertEqual(saved, {path: path.read_bytes() for path in item.rglob("*") if path.is_file()})
+            self.assertEqual((root / "CATALOG.json").read_bytes(), catalog)
+
     def test_normalize_identifier_or_official_url(self) -> None:
         self.assertEqual(normalize_arxiv_id("arXiv:2099.00001v2"), "2099.00001v2")
         self.assertEqual(
