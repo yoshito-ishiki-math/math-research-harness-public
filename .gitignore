@@ -11,6 +11,8 @@ dist/
 *.egg-info/
 .DS_Store
 docs/STYLE.local.md
+# Writer evidence may include private excerpts and author decisions.
+/paper*/reviews/writing-compliance*.json
 
 # Local source workspace. Keep only its usage guide in Git.
 references/*

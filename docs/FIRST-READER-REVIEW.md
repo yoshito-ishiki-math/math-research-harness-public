@@ -1,5 +1,10 @@
 # Repository setup for continuous first-reader review
 
+For Japanese manuscripts, follow `read-japanese-math` and the corresponding
+Japanese writer guidance in [SKILLS.md](SKILLS.md). The English skill names
+and launcher templates below apply to English manuscripts. Keep the reader
+isolated from writer records in either language.
+
 The installed `read-research-paper` skill contains the portable continuous
 first-reader protocol, and its paired `write-research-paper` skill contains the
 reusable direction and launcher templates. Their canonical source is recorded

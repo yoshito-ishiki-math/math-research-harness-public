@@ -9,6 +9,7 @@ private development commits and branches were not imported.
 
 ## Included enhancements
 
+- English and Japanese writer checks with a per-rule record and strict validation.
 - Claim and review-record validation, provenance-aware bibliography acquisition.
 - Lean manifest, trust/alignment, dependency reuse, and progress workflows.
 - Numbered Kicho manuscript workspaces, proof/exposition separation, Japanese guides.
@@ -40,7 +41,12 @@ services require their own project-specific setup and validation.
 
 ## Release checks
 
-97 repository tests passed, including replay of a pinned Lean dependency after
+Version 0.3.0 passed all 108 repository tests, including 11 writer-check tests.
+The checks cover scope, language selection, changes to rules and active inputs,
+unresolved includes, and evidence locations. This release uses the same
+fictional manuscript as the baseline release.
+
+The baseline release passed 97 repository tests, including replay of a pinned Lean dependency after
 its branch advanced, compiler checks of qualified declaration names, and OCR
 of mixed digital and scanned pages. The sample passes ordinary and strict
 research-record lint and the strict claim-catalog audit. Its ten manuscript

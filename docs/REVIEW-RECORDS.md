@@ -15,6 +15,10 @@ missing provenance, and use the warning to track the debt. A paper cannot be
 called ready while its required records are missing or stale. An owner-check
 warning cannot be closed by an agent's own confirmation.
 
+The [writer’s rule-by-rule record](WRITING-COMPLIANCE.md) covers one
+manuscript. It cannot replace any claim-level record below or grant a proof,
+owner or independent review verdict.
+
 ## Create a pending snapshot
 
 From the repository root, print a snapshot for the exact authorized scope:

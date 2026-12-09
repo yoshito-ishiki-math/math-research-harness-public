@@ -1,0 +1,4 @@
+# Defaults for live manuscripts. Use paperN/WRITING.yaml for local overrides.
+language: en
+example_vocabulary: false
+writing_files: []

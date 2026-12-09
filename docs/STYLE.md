@@ -28,7 +28,11 @@ does not authorize readers to open private writer records.
 
 ## Current profile
 
-Resolve the active author profile before drafting or reviewing. When the
+Resolve the active author profile before drafting or reviewing. Select the
+[language package](SKILLS.md) and read its mandatory rules. For Japanese,
+read `write-japanese-math/references/japanese-style.md` and the relevant
+usage examples. Apply the current manuscript’s conventions when interpreting
+historical examples. For English, when the
 `write-research-paper` skill is installed, read its `SKILL.md` and the complete
 `references/author-style.md` relative to that skill's actual directory. Use the
 skill's declared discovery location, resolving symlinks; do not assume that a
@@ -43,6 +47,10 @@ replacement before certifying author-style compliance. When no profile is
 designated and the skill is absent, follow `WRITING-PHILOSOPHY.md`, explicit
 owner guidance, field conventions, and venue requirements; state that no
 author-profile review was possible.
+
+When a profile is kept outside the harness, set `MATH_WRITING_PROFILE` to
+that file for the [writer check](WRITING-COMPLIANCE.md). A pointer in a prose
+file alone does not track edits to its target.
 
 Read the selected manuscript's `STYLE.md`, when present, as its local overlay.
 Keep paper-specific terminology, notation, and introduction-layout choices

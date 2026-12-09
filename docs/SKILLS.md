@@ -1,25 +1,30 @@
 # Paper-writing skills
 
-The portable paper-writing package is maintained separately, in
-[`yoshito-ishiki-math/math-paper-skills`](https://github.com/yoshito-ishiki-math/math-paper-skills).
-It contains the paired `write-research-paper` and `read-research-paper` skills:
-the writer owns the portable exposition standard and the writer/supervisor
-workflow, and the reader owns the continuous first-reader, skeptical-editor,
-and delta-regression protocols. They must be installed together, because the
-reader loads the writer's standard through a sibling-relative link.
+Select one language package for each manuscript. Use version 0.3.0 or a
+compatible newer version. Keep the three directories together so their
+relative links resolve. The writer and checker work in the same context.
+Use the reader only for explicitly delegated independent review.
 
-Install them once, from a stable local checkout, by linking both skill
-directories into the agent's user-level skill directory. That repository's
-README gives the exact commands for the common agent-skills location and for
-Claude Code, and both hosts follow symlinked skill directories, so one checkout
-serves every workspace. Do not copy the skill bodies into this repository and
-do not add project-level skill links: a second copy shadows the installed
-package and drifts from it.
+| Language and installation | Draft or revise | Check rules | Independent reading |
+|---|---|---|---|
+| [English](https://github.com/yoshito-ishiki-math/math-paper-skills) | `write-research-paper` | `check-research-paper-compliance` | `read-research-paper` |
+| [Japanese](https://github.com/DempaComm/japanese-math-skills) | `write-japanese-math` | `check-japanese-math-compliance` | `read-japanese-math` |
+
+Use the installation instructions in the selected package. Link the skill
+directories from one stable checkout or install the corresponding plugin.
+Keep the sources outside this repository. For a plugin or a custom location,
+point the [record command](WRITING-COMPLIANCE.md) at the same installation
+that the writer actually reads.
+
+The writer owns `references/mandatory-rules.md`. Read it and the applicable
+references before writing. After drafting, reopen them and invoke the checker
+to inspect each rule, account for exceptions and verify repairs. A request to
+check a manuscript without editing it can start directly with the checker.
 
 For author style, prefer this shared package or an equivalent common skill as
 the entry point for one author-wide profile. Keep only its designation and
 paper-specific overlays in each harness, following [`STYLE.md`](STYLE.md).
-The public package contains a neutral guide; actual personal preferences belong
+The English package contains a neutral guide; actual personal preferences belong
 in a private shared profile or private skill customization, not this public fork.
 
 A skill supplements the session contract in `AGENTS.md`. It never creates edit

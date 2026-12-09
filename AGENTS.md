@@ -32,20 +32,22 @@ Read this file first and classify the task.
   `docs/COLLABORATION.md`.
 - Read `docs/CAMPAIGN-CONTRACT.md` before an exact full-resolution campaign.
 - Read `docs/REPORTS.md` before producing a substantial owner-facing report.
-- Before drafting or revising a live research-paper manuscript, use
-  `write-research-paper` and read `docs/PAPER-WRITING.md` for this repository's
-  local overlay.
+- For a live manuscript, read `docs/SKILLS.md`, `docs/PAPER-WRITING.md` and
+  `docs/WRITING-COMPLIANCE.md`. Resolve the paper language, load its writing
+  skill and mandatory rules, and identify applicable local decisions. After
+  drafting, reopen the rules and run the matching writer check. Trace repairs
+  to affected passages and verify the final record in the same request.
+  A check-only request leaves manuscripts and durable records untouched.
 - Before supervising a first-reader review, read
   `docs/FIRST-READER-REVIEW.md`; the isolated reader loads the portable
-  protocol through `read-research-paper`.
+  protocol through the language-specific reader in `docs/SKILLS.md`.
 - Before supervising a skeptical-editor review, read
   `docs/SKEPTICAL-EDITOR-REVIEW.md`; the isolated editor loads the portable
-  protocol through `read-research-paper`.
+  protocol through the language-specific reader in `docs/SKILLS.md`.
 
-The portable `write-research-paper` and `read-research-paper` skills are
-maintained outside this repository and installed through user-level skill
-links; see `docs/SKILLS.md`. This repository keeps only its local overlays and
-vocabulary tooling. A skill supplements this contract and never creates edit
+The writing, compliance and independent reading skills are maintained outside
+this repository. See `docs/SKILLS.md` for installation. This repository provides
+local overlays, vocabulary tooling and record validation. A skill supplements this contract and never creates edit
 authority. Other repository record shapes are in `templates/`.
 
 ## Authority and scope

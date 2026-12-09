@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 
 try:
+    from tools import writing_compliance
     from tools.manuscript_labels import claim_label_problems
     from tools.research_records import (
         EVIDENCE_STATUSES,
@@ -29,6 +30,7 @@ try:
     )
     from tools.review_snapshot import GENERATED_DIRS, KICHO_OUTPUT_DIRS, local_file, record_problems
 except ModuleNotFoundError:  # Direct execution starts with tools/ on sys.path.
+    import writing_compliance
     from manuscript_labels import claim_label_problems
     from research_records import (
         EVIDENCE_STATUSES,
@@ -876,6 +878,15 @@ def lint_repository(root: Path, strict: bool = False) -> list[Issue]:
             )
             continue
         mappings = parse_paper_claims(paper_path)
+        paper = paper_directory.name
+        try:
+            required = writing_compliance.inputs.requires_record(root, paper, bool(mappings))
+            problems = writing_compliance.check(root, paper) if required else []
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, yaml.YAMLError) as error:
+            problems = [str(error)]
+        if problems:
+            issues.append(Issue("paper.writing-compliance", f"{paper}/{writing_compliance.RECEIPT}",
+                                "; ".join(problems), "warning"))
         if strict:
             for path, message in claim_label_problems(root, paper_directory, {m.theorem_label for m in mappings}):
                 add(issues, "paper.claim-label-coverage", path, message, root)

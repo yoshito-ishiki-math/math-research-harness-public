@@ -1,6 +1,6 @@
 # Repository paper-writing conventions
 
-The installed `write-research-paper` skill loads the portable exposition
+The selected language’s writing skill provides the portable exposition
 standard and the writer/supervisor workflow in full; its canonical source is
 recorded in [`SKILLS.md`](SKILLS.md). This document adds only the conventions
 and tooling specific to this repository. For a standalone owner-facing report
@@ -27,7 +27,11 @@ authorized.
 
 ## Manuscript vocabulary check
 
-Before freezing a prose revision for independent regression, run the repository
+For Japanese prose, use the Japanese skill’s lexicon and contextual examples.
+The vocabulary tool below targets English. Keep any writer findings in the
+[writer check](WRITING-COMPLIANCE.md) and outside an isolated reader’s input.
+
+Before freezing an English prose revision for independent regression, run the repository
 vocabulary checker on every active manuscript TeX source as specified in
 [`../tools/vocab/README.md`](../tools/vocab/README.md). Rebuild the lexicon
 first when eligible source TeX under `references/` has been added or changed.

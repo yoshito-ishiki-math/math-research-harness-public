@@ -1,6 +1,6 @@
 [project]
 name = "math-research-harness"
-version = "0.1.0"
+version = "0.3.0"
 description = "A starting point for owner-directed mathematical research with AI agents"
 requires-python = ">=3.10"
 dependencies = ["PyMuPDF>=1.24", "fonttools>=4.40", "PyYAML>=6.0"]

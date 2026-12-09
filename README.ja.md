@@ -6,6 +6,8 @@ Math Research Harness は、所有者の指示に基づいて AI エージェン
 
 収録されている `sample-inquiry` は使い方を示すための架空サンプルです。`Property P`、`Condition A`、`setting S` などはプレースホルダーであり、実際の数学的主張ではありません。
 
+**v0.3.0** で[英語・日本語の原稿の規約点検](docs/WRITING-COMPLIANCE.md#日本語での使い方)を追加しました。執筆者が初稿後に規則を読み直し、候補と修正の影響を点検します。全稿の点検漏れや原稿変更後の古い点検票は `--strict` で検出します。配布時の架空原稿はスキルを導入せずに試せます。
+
 ## 最初に読むもの
 
 - エージェント向けの正式な作業規約は [`AGENTS.md`](AGENTS.md) です。Claude も [`CLAUDE.md`](CLAUDE.md) を経由して同じ規約を使います。

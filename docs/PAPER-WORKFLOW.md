@@ -36,8 +36,11 @@ old independent verdict for a changed manuscript.
 1. Identify the exact durable claims proposed for inclusion and verify their
    evidence status in the relevant thread records. Map each load-bearing
    theorem label in the relevant `paperN/CLAIMS.md`.
-2. Draft or revise the TeX source without silently changing theorem scope.
-3. Review structure and prose using `WRITING-PHILOSOPHY.md`, the common author
+2. Read the [language-specific writer guidance](SKILLS.md), mandatory rules
+   and local decisions. Draft or revise the TeX source without silently
+   changing theorem scope.
+3. Reopen the rules and start the [writer check](WRITING-COMPLIANCE.md).
+   Review structure and prose using `WRITING-PHILOSOPHY.md`, the common author
    profile resolved by `STYLE.md`, and the paper's local overlay if present.
 4. Check field-specific notation and conventions.
 5. Audit every load-bearing proof under `PROOF-AUDIT.md`.
@@ -48,12 +51,15 @@ old independent verdict for a changed manuscript.
 7. Run `kicho check` from the relevant `paperN/`.
 8. Run `kicho build` and inspect the resulting PDF sufficiently to catch likely
    compilation, reference, and layout failures.
-9. Record the completed proof and writing checks against the reviewed inputs
+9. Recheck repairs and affected uses on the final inputs. Preserve the
+   previous whole-paper record before replacing it with a verified one.
+   Keep focused checks in temporary files. Separately, record proof and
+   writing reviews against the reviewed inputs
    using [`REVIEW-RECORDS.md`](REVIEW-RECORDS.md). Each mapped claim must link to
    current passing proof and writing records. A shared record may cover several
    explicitly listed claims. Preserve the actual reviewer and review mode.
 10. Run `uv run python tools/research_lint.py --strict` from repository root to
-    confirm that mappings, review records, and owner-check provenance are
+    confirm that mappings, writer checks, review records and owner-check provenance are
     current. The strict command checks all mapped papers, not only the current
     one; report unrelated migration debt separately and do not invent its
     missing checks to make the command pass.
