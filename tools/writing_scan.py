@@ -21,6 +21,39 @@ TOKENS = re.compile(r"\\(?:(begin|end)\s*\{([^{}]+)\}|((?:sub)*section|emph)(?![
 DECLARATION = re.compile(r"\\newtheorem\*?\s*\{([^{}]+)\}\s*(?:\[[^]]*\]\s*)?\{([^{}]+)\}")
 
 
+MATH_SHIFT = re.compile(r"\\[\\$()\[\]]|\$\$?")
+CLOSE = {"$": "$", "$$": "$$", r"\(": r"\)", r"\[": r"\]"}
+JOIN = re.compile(r"[ \t]*[-‐‑]([^\W\d_]+|\\[A-Za-z]+)")
+
+
+def metric_compounds(text, start):
+    """Pair the delimiters first. The minus in '$x$ and $-y$' starts a new formula."""
+    opened = None
+    for mark in MATH_SHIFT.finditer(text, start):
+        token = mark[0]
+        if opened is None:
+            if token in CLOSE:
+                opened = mark
+            continue
+        if token != CLOSE[opened[0]]:
+            continue
+        first, opened = opened, None
+        if token not in {"$", r"\)"}:
+            continue
+        join = JOIN.match(text, mark.end())
+        if not join:
+            continue
+        symbol = text[first.end():mark.start()].strip()
+        if not symbol or re.fullmatch(r"\d+(?:[./]\d+)?", symbol):
+            continue
+        # Radius/tolerance examples. Keep ambiguous symbols
+        # and author-defined macros visible for contextual review.
+        if (symbol in {r"\epsilon", r"\varepsilon", "ε"}
+                and join[1].startswith(("net", "separated", "ネット", "分離"))):
+            continue
+        yield first.start(), join.end()
+
+
 def scan(discovery: dict, language: str, focus: dict, example_vocabulary: bool = False) -> dict[str, str]:
     """Traverse literal includes in order, retaining proof and definition context."""
     texts = discovery["texts"]
@@ -91,6 +124,9 @@ def scan(discovery: dict, language: str, focus: dict, example_vocabulary: bool =
                 if any(frame["env"].rstrip("*") in {"proof", "証明"} for frame in stack):
                     hits["proof-heading@" + location(source, start)] = kind
         if body_start is not None and (not focus or source in focus):
+            for a, b in metric_compounds(text, body_start):
+                if touches(source, a, b):
+                    hits["metric-hyphen@" + location(source, a)] = " ".join(text[a:b].split())
             for code, pattern in patterns.items():
                 for m in re.compile(pattern).finditer(text, body_start):
                     if touches(source, m.start(), m.end()):

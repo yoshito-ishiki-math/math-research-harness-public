@@ -61,6 +61,9 @@ separate passes, including rules with zero candidates. Batch necessary builds.
    “`paper1/main.tex:27` introduces the notation used in the next lemma.”
    Replace the illustrative location with the one actually checked. Explain
    the authority for an exception or why the rule does not apply.
+   A list of locations or a stock response such as “checked, no issues”
+   gives no reason. The validator rejects common placeholders. The writer
+   judges the substance.
 3. Always check `scope.local` and `regression.uses`. List the local rules and
    decisions applied. Trace findings to fixes and downstream uses, or explain
    what was rechecked with no changes.
@@ -70,6 +73,13 @@ separate passes, including rules with zero candidates. Batch necessary builds.
    `pending`. After repairs regenerate from the final text, revisit affected
    decisions and carry the repair history into `regression.uses`. Never
    substitute a new hash for a new check.
+
+`metric-hyphen` marks compounds such as `$p$-開球` and `\(d_X\)-open ball`.
+Read the definition of the symbol and apply the selected writing rules.
+For example, `$G$-delta` can name a class of sets. The scanner pairs inline
+math delimiters within each file and skips numeric coefficients and common
+epsilon-net expressions. Look for split inputs and custom notation manually.
+Finder metadata (`.DS_Store`) is outside the Markdown and YAML rule inputs.
 
 Verify the completed temporary file with the same scope.
 
@@ -131,6 +141,9 @@ correctness, novelty, independent review, or any claim-level verdict.
    一時票を使います。全稿を実際に確認した場合だけ、旧票を保全してから
    `paperN/reviews/writing-compliance.json` に置きます。公開用の履歴には含めません。
    未記入・失効・入力未解決の票は通常検査で警告となり、`--strict` では失敗します。
+
+行番号の列挙や「確認済み、問題なし」だけでは根拠が分かりません。例えば「`paper1/body.tex:4` で定義した閉球の中心と距離を直後の包含式の両辺で照合した」のように書きます。
+`metric-hyphen` は `$p$-開球` などを拾います。`$G$-delta` のような例もあるので、記号の意味と適用する規則を確認します。
 
 候補の有無にかかわらず、地の文の定義、定理の分割、式の意味、参照先を確認します。
 点検票の整合性、組版の成功、証明の正しさ、独立査読の結果はそれぞれ別に扱います。

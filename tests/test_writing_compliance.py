@@ -137,6 +137,57 @@ $\mathbb{N}, \{x_n\}_{n=1}^\infty, \frac{1}{n}, 1/n, \overline{a}$
         with self.assertRaisesRegex(ValueError, "cyclic"):
             self.template()
 
+    def test_metric_hyphens_are_candidates_in_both_languages(self):
+        self.body.write_text(r"""$p$-開球 and \(d_X\)-open ball. % $d$-ignored
+\verb|$d$-ignored| \iffalse $p$-無効\fi
+$d$ に関する開球 and $d(x,y)-1$ and $x$-1.
+$\rho$-有界 and $G$-delta.""")
+        for language in ("en", "ja"):
+            self.options.write_text(f"language: {language}\n")
+            hits = self.template()["candidates"]
+            self.assertCountEqual([v["match"] for v in hits.values()],
+                                  [r"$p$-開球", r"\(d_X\)-open", r"$\rho$-有界", "$G$-delta"])
+            self.assertTrue(all(k.startswith("metric-hyphen@") for k in hits))
+            self.assertEqual(len(self.template("paper1/body.tex:4-4")["candidates"]), 2)
+            self.assertEqual(self.template("paper1/body.tex:2-3")["candidates"], {})
+
+    def test_metric_hyphen_pairs_delimiters_before_matching(self):
+        self.body.write_text(r"""$x$ 上での $-\log x$ と $a$ and $-b$. \$5 and $1$-Lipschitz.
+$1/2$-Lipschitz, $\varepsilon$-ネット, $\epsilon$-separated, $\rho$-length.
+$$x$$-display \[x\]-display \(x\) and \(-y\) and \(\delta_A\)-直径.
+$\CustomDistance{X}$-open ball, $d_{\$}$-bounded.
+$x
++y$ and $-\infty$ and $p$-開球.""")
+        hits = self.template()["candidates"]
+        self.assertCountEqual([v["match"] for k, v in hits.items() if k.startswith("metric-hyphen@")],
+                              [r"$\rho$-length", r"\(\delta_A\)-直径", r"$\CustomDistance{X}$-open",
+                               r"$d_{\$}$-bounded", "$p$-開球"])
+        self.assertEqual(len(self.template("paper1/body.tex:6-6")["candidates"]), 1)
+
+    def test_evidence_requires_more_than_a_list_of_locators_or_a_status(self):
+        self.body.write_text("Before\nHere\nAfter\n")
+        anchor = "paper1/body.tex:1"
+        record = self.complete_fixture()
+        for text in (anchor + " paper1/body.tex:2", anchor + "、paper1/body.tex:3:4。",
+                     anchor + " 確認しました。", anchor + " checked", anchor + " 問題なし",
+                     anchor + " and paper1/body.tex:2", anchor + "とpaper1/body.tex:2",
+                     anchor + " checked. No issues.", anchor + " 確認済み、問題なし。"):
+            record["checks"]["style.sample"]["evidence"] = text
+            self.assertTrue(wc.problems(self.template(), record), text)
+        record["checks"]["style.sample"]["evidence"] = anchor + " 導入と次段の主語を照合した"
+        self.assertEqual(wc.problems(self.template(), record), [])
+        record["checks"]["style.sample"].update(status="n/a", evidence="対象外")
+        self.assertTrue(wc.problems(self.template(), record))
+
+    def test_finder_metadata_does_not_expire_a_check_but_rule_changes_do(self):
+        record = self.complete_fixture()
+        ref = self.skills / wc.ROUTES["en"][0] / "references"
+        for payload in (b"finder", b"changed view"):
+            (ref / ".DS_Store").write_bytes(payload)
+            self.assertFalse(wc.problems(self.template(), record))
+        (ref / "other.md").write_text("Additional guidance.")
+        self.assertTrue(wc.problems(self.template(), record))
+
     def test_selection_and_anchored_evidence(self):
         focus = "paper1/body.tex:1-1"
         expected = self.template(focus)

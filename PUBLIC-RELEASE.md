@@ -41,6 +41,10 @@ services require their own project-specific setup and validation.
 
 ## Release checks
 
+Version 0.4.0 passed 117 tests, both ordinary and strict sample lint, and the
+strict sample claim catalog audit. New tests exercise math delimiters, focused
+ranges, reasons for decisions and changes to the installed writing rules.
+
 Version 0.3.1 passed 113 tests, ordinary and strict sample lint, and the
 strict sample claim catalog audit. The five new offline tests exercise
 arXiv source replacement, resource hashes, and catalog freshness.

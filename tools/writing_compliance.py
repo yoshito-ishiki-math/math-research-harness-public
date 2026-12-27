@@ -99,8 +99,29 @@ def filled(value):
         "", "-", "...", "todo", "pending", "ok", "pass", "n/a", "checked", "未確認", "確認済み"}
 
 
+# Strip all locators, including repeated ones, before checking for a reason.
+# This is a structural check. Only a reader can judge the substance.
+LOCATOR = re.compile(r"(?:[\w./~+-]+):[1-9]\d*(?::\d+)?(?:[-–]\d+)?")
+BOILERPLATE = re.compile(
+    r"(?<![a-z])(?:ok|pass|done|checked|verified|reviewed|pending|todo|n/?a|no issues?|"
+    r"false[- ]positive|exception|and|or)(?![a-z])|"
+    r"確認(?:済み?|しました|した)?|未確認|点検済み?|問題なし|該当なし|対象外|なし|"
+    r"(?<!\w)(?:と|及び|および|ならびに)(?!\w)",
+    re.I,
+)
+
+
+def explained(evidence):
+    if not filled(evidence):
+        return False
+    detail = BOILERPLATE.sub(" ", LOCATOR.sub(" ", evidence))
+    return bool(re.search(r"[^\W\d_]", detail))
+
+
 def located(evidence, expected):
     """A checked rule needs a concrete, in-scope source anchor and an explanation."""
+    if not explained(evidence):
+        return False
     for path, lines in expected["sources"].items():
         scope = expected["scope"]
         ranges = [[1, lines]] if scope == "whole" else scope.get(path, [])
@@ -108,9 +129,7 @@ def located(evidence, expected):
             continue
         for match in re.finditer(r"(?<![a-zA-Z0-9_./-])" + re.escape(path) + r":([1-9]\d*)(?!\d)", evidence):
             if any(a <= int(match[1]) <= b for a, b in ranges):
-                detail = evidence[:match.start()] + evidence[match.end():]
-                if filled(detail.strip(" \t\n:：、。，．-—\x60")):
-                    return True
+                return True
     return False
 
 
@@ -142,7 +161,7 @@ def problems(expected, record):
             if key in ("scope.local", "regression.uses"):
                 choices = ("checked",)
             if (not isinstance(item, dict) or set(item) != set(original) or item[field] != original[field]
-                    or item["status"] not in choices or not filled(item["evidence"])):
+                    or item["status"] not in choices or not explained(item["evidence"])):
                 errors.append(f"unresolved or invalid {key}")
             elif group == "checks" and item["status"] == "checked" and not located(item["evidence"], expected):
                 errors.append(f"{key} needs a source:line in the selected scope and an explanation")
