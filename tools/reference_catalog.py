@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
@@ -233,7 +234,9 @@ def item_resource_problems(
             problems.append(f"missing or unsafe resource {name!r}: {metadata_path}")
             continue
         expected_hash = raw_resource.get("sha256")
-        if verify_hashes and isinstance(expected_hash, str) and sha256(path) != expected_hash:
+        if not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+            problems.append(f"missing or invalid SHA-256 for resource {name!r}: {metadata_path}")
+        elif verify_hashes and sha256(path) != expected_hash:
             problems.append(f"hash mismatch for resource {name!r}: {metadata_path}")
     return problems
 
@@ -244,7 +247,7 @@ def audit_items(root: Path, item_paths: Iterable[Path]) -> dict[str, object]:
     selected = sorted({path.resolve() for path in item_paths})
     problems: list[str] = []
     seen_ids: set[str] = set()
-    metadata_names: dict[str, str] = {}
+    expected: dict[str, dict[str, object]] = {}
     for item_path in selected:
         metadata_path = item_path / "item.json"
         payload = read_json(metadata_path)
@@ -255,7 +258,7 @@ def audit_items(root: Path, item_paths: Iterable[Path]) -> dict[str, object]:
             if item_id in seen_ids:
                 problems.append(f"duplicate selected item id: {item_id}")
             seen_ids.add(item_id)
-            metadata_names[item_id] = metadata_path.relative_to(root).as_posix()
+            expected[item_id] = catalog_record(root, metadata_path, payload)
         problems.extend(item_resource_problems(root, metadata_path, payload, verify_hashes=False))
 
     catalog = read_json(root / "CATALOG.json")
@@ -265,9 +268,9 @@ def audit_items(root: Path, item_paths: Iterable[Path]) -> dict[str, object]:
         raw_items = catalog["items"]
         assert isinstance(raw_items, list)
         by_id = {item["id"]: item for item in raw_items if isinstance(item, dict)}
-        for item_id, metadata_name in metadata_names.items():
+        for item_id, entry in expected.items():
             record = by_id.get(item_id)
-            if record is None or record.get("metadata_path") != metadata_name:
+            if record != entry:
                 problems.append(f"CATALOG.json is stale for {item_id}")
 
     if problems:
@@ -293,7 +296,9 @@ def audit(root: Path) -> dict[str, object]:
             if not (item / "item.json").is_file():
                 problems.append(f"item lacks item.json: {item}")
 
+    expected = []
     for metadata_path, payload in item_records(root):
+        expected.append(catalog_record(root, metadata_path, payload))
         item_id = payload.get("id")
         if not isinstance(item_id, str) or not item_id:
             problems.append(f"missing item id: {metadata_path}")
@@ -322,9 +327,14 @@ def audit(root: Path) -> dict[str, object]:
 
     catalog_path = root / "CATALOG.json"
     if catalog_path.is_file():
-        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-        catalog_ids = [item.get("id") for item in catalog.get("items", [])]
-        if catalog_ids != sorted(seen_ids):
+        expected.sort(key=lambda item: str(item.get("id")))
+        try:
+            catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            catalog = None
+        if (not isinstance(catalog, dict) or catalog.get("schema_version") != 2
+                or catalog.get("items") != expected
+                or catalog.get("external_sources") != external_records(root)):
             problems.append("CATALOG.json is stale; refresh it")
 
     if problems:

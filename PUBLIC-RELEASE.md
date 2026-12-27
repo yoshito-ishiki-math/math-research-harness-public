@@ -41,6 +41,10 @@ services require their own project-specific setup and validation.
 
 ## Release checks
 
+Version 0.3.1 passed 113 tests, ordinary and strict sample lint, and the
+strict sample claim catalog audit. The five new offline tests exercise
+arXiv source replacement, resource hashes, and catalog freshness.
+
 Version 0.3.0 passed all 108 repository tests, including 11 writer-check tests.
 The checks cover scope, language selection, changes to rules and active inputs,
 unresolved includes, and evidence locations. This release uses the same

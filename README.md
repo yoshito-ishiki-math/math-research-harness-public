@@ -14,6 +14,8 @@ scratch work, durable notes, canonical state, and Git checkpoints. Its sample
 inquiry is fictional and uses placeholders such as `Property P`, `Condition A`,
 and `setting S`.
 
+**Version 0.3.1** rejects invalid arXiv source replacements and detects missing resource hashes and stale catalog entries.
+
 **Version 0.3.0** adds [writer checks for English and Japanese manuscripts](docs/WRITING-COMPLIANCE.md).
 After drafting, the writer reopens the applicable rules, inspects each candidate
 and checks affected uses. The strict check detects missing, incomplete and stale

@@ -173,6 +173,20 @@ def safe_extract(archive: tarfile.TarFile, destination: Path) -> list[str]:
     return sorted(extracted)
 
 
+def validate_tex(path: Path) -> None:
+    """Check a single-file source without assuming UTF-8 or a LaTeX document class."""
+    with path.open("rb") as stream:
+        head = stream.read(65536)
+        if (b"\0" in head or re.search(
+                rb"(?i)<(?:!doctype\s+html|html|head|body|title|script)(?:\s|>)", head)):
+            raise RuntimeError("arXiv source contains HTML or binary data")
+        stream.seek(0)
+        for line in stream:
+            if re.search(rb"\\[A-Za-z@]+", line.partition(b"%")[0]):
+                return
+    raise RuntimeError("arXiv source is empty or lacks TeX commands")
+
+
 def identify_source(path: Path) -> str:
     with path.open("rb") as handle:
         prefix = handle.read(8)
@@ -180,12 +194,14 @@ def identify_source(path: Path) -> str:
         return "pdf"
     try:
         with tarfile.open(path, "r:*") as archive:
-            archive.getmembers()
+            if not any(m.isfile() and m.size for m in archive.getmembers()):
+                raise RuntimeError("arXiv source archive has no nonempty files")
         return "tar-gzip" if prefix.startswith(b"\x1f\x8b") else "tar"
     except tarfile.TarError:
         pass
     if prefix.startswith(b"\x1f\x8b"):
         return "gzip"
+    validate_tex(path)
     return "tex"
 
 
@@ -213,6 +229,7 @@ def install_source(download: Path, original: Path, source: Path) -> tuple[Path, 
         target = source / "arxiv-source.tex"
         with gzip.open(download, "rb") as compressed, target.open("wb") as output:
             shutil.copyfileobj(compressed, output)
+        validate_tex(target)
         extracted = [target.relative_to(source).as_posix()]
     elif kind == "tex":
         source.mkdir(parents=True, exist_ok=True)
@@ -307,16 +324,14 @@ def fetch(
                                       if path.name in SOURCE_FILENAMES.values() and path.is_file())
             if existing_sources and not force:
                 stored_source = existing_sources[0]
-                cached = resources.get("source", {})
+                cached = resources.get("source")
+                if not isinstance(cached, dict) or not cached.get("sha256"):
+                    raise RuntimeError("missing recorded SHA-256 for cached source")
+                if cached.get("path") != final_path(stored_source):
+                    raise RuntimeError("unexpected path for cached source")
                 resources["source"] = {
-                    **(cached if isinstance(cached, dict) else {}),
+                    **cached,
                     "status": "cached",
-                    "path": final_path(stored_source),
-                    "sha256": (
-                        cached.get("sha256")
-                        if isinstance(cached, dict) and isinstance(cached.get("sha256"), str)
-                        else sha256(stored_source)
-                    ),
                     "bytes": stored_source.stat().st_size,
                 }
             else:
@@ -325,6 +340,13 @@ def fetch(
                 network = download(
                     f"https://arxiv.org/e-print/{arxiv_id}", source_download, headers
                 )
+                response_headers = network.get("headers") or {}
+                if isinstance(response_headers, dict) and any(
+                    str(k).lower() == "content-type"
+                    and str(v).partition(";")[0].strip().lower() in {"text/html", "application/xhtml+xml"}
+                    for k, v in response_headers.items()
+                ):
+                    raise RuntimeError("arXiv source endpoint returned HTML")
                 for old_source in existing_sources:
                     old_source.unlink()
                 if source.exists():
@@ -342,16 +364,14 @@ def fetch(
         if want_pdf:
             stored_pdf = original / "paper.pdf"
             if stored_pdf.exists() and not force:
-                cached = resources.get("pdf", {})
+                cached = resources.get("pdf")
+                if not isinstance(cached, dict) or not cached.get("sha256"):
+                    raise RuntimeError("missing recorded SHA-256 for cached pdf")
+                if cached.get("path") != final_path(stored_pdf):
+                    raise RuntimeError("unexpected path for cached pdf")
                 resources["pdf"] = {
-                    **(cached if isinstance(cached, dict) else {}),
+                    **cached,
                     "status": "cached",
-                    "path": final_path(stored_pdf),
-                    "sha256": (
-                        cached.get("sha256")
-                        if isinstance(cached, dict) and isinstance(cached.get("sha256"), str)
-                        else sha256(stored_pdf)
-                    ),
                     "bytes": stored_pdf.stat().st_size,
                 }
             else:

@@ -349,8 +349,10 @@ uv run python tools/reference_metadata.py --unpack-originals  # expand archives 
 uv run python tools/reference_metadata.py --force             # also overwrite manual fields
 ```
 
-The audit checks stable identities, workspace-relative paths, catalog freshness,
-recorded resource hashes, and raw metadata-response hashes. The generated
+A forced arXiv replacement rejects empty responses, HTML pages and single-file
+sources without a TeX command, including gzip responses. The old item remains available.
+The full audit compares catalog entries with current metadata and verifies
+the required SHA-256 of each recorded resource and metadata response. The generated
 catalog includes normalized bibliographic identity for local discovery. A
 catalog entry establishes local identity and provenance; it does not establish
 a mathematical claim.
